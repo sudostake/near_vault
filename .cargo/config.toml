@@ -1,0 +1,4 @@
+[target.wasm32-unknown-unknown]
+# near-sdk 5.31+ only emits NEAR host calls, including `panic_utf8`, when this cfg is set.
+# `cargo near build` sets it itself. Plain `cargo build --target wasm32-unknown-unknown` needs it here.
+rustflags = ["--cfg", "near"]
