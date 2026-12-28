@@ -7,6 +7,7 @@ use schemars::JsonSchema;
 
 /// Indicates which long-running operation is currently locked in the vault.
 #[derive(BorshSerialize, BorshDeserialize, Copy, Clone, PartialEq, Eq, Debug)]
+#[cfg_attr(near_abi, derive(borsh::BorshSchema))]
 #[cfg_attr(not(target_arch = "wasm32"), derive(JsonSchema))]
 #[repr(u8)]
 #[borsh(use_discriminant = true)]

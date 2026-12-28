@@ -10,6 +10,7 @@ use schemars::JsonSchema;
 
 /// Tracks how much NEAR is unstaked and the epoch when it will be available.
 #[derive(BorshDeserialize, BorshSerialize, Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(near_abi, derive(borsh::BorshSchema))]
 #[cfg_attr(not(target_arch = "wasm32"), derive(JsonSchema))]
 #[serde(crate = "near_sdk::serde")]
 pub struct UnstakeEntry {
@@ -21,6 +22,7 @@ pub struct UnstakeEntry {
 
 /// Liquidity request under construction — not yet validated or accepted.
 #[derive(BorshDeserialize, BorshSerialize, Serialize, Deserialize, Clone)]
+#[cfg_attr(near_abi, derive(borsh::BorshSchema))]
 #[cfg_attr(not(target_arch = "wasm32"), derive(JsonSchema))]
 #[serde(crate = "near_sdk::serde")]
 pub struct PendingLiquidityRequest {
@@ -42,6 +44,7 @@ pub struct PendingLiquidityRequest {
 
 /// A finalized liquidity request created by the vault owner.
 #[derive(BorshDeserialize, BorshSerialize, Serialize, Deserialize, Clone)]
+#[cfg_attr(near_abi, derive(borsh::BorshSchema))]
 #[cfg_attr(not(target_arch = "wasm32"), derive(JsonSchema))]
 #[serde(crate = "near_sdk::serde")]
 pub struct LiquidityRequest {
@@ -65,6 +68,7 @@ pub struct LiquidityRequest {
 
 /// Matched offer from a lender, recorded after acceptance.
 #[derive(BorshDeserialize, BorshSerialize, Serialize, Deserialize, Clone)]
+#[cfg_attr(near_abi, derive(borsh::BorshSchema))]
 #[cfg_attr(not(target_arch = "wasm32"), derive(JsonSchema))]
 #[serde(crate = "near_sdk::serde")]
 pub struct AcceptedOffer {
@@ -77,6 +81,7 @@ pub struct AcceptedOffer {
 
 /// A counter offer submitted by a lender with proposed terms.
 #[derive(BorshDeserialize, BorshSerialize, Serialize, Deserialize, Clone)]
+#[cfg_attr(near_abi, derive(borsh::BorshSchema))]
 #[cfg_attr(not(target_arch = "wasm32"), derive(JsonSchema))]
 #[serde(crate = "near_sdk::serde")]
 pub struct CounterOffer {
@@ -92,6 +97,7 @@ pub struct CounterOffer {
 
 /// Tracks the cumulative amount liquidated in NEAR to fulfill a lender's claim.
 #[derive(BorshDeserialize, BorshSerialize, Serialize, Deserialize, Clone)]
+#[cfg_attr(near_abi, derive(borsh::BorshSchema))]
 #[cfg_attr(not(target_arch = "wasm32"), derive(JsonSchema))]
 #[serde(crate = "near_sdk::serde")]
 pub struct Liquidation {
@@ -102,6 +108,7 @@ pub struct Liquidation {
 
 /// Refund entry representing a failed `ft_transfer` refund.
 #[derive(BorshSerialize, BorshDeserialize, Serialize, Deserialize, Clone)]
+#[cfg_attr(near_abi, derive(borsh::BorshSchema))]
 #[cfg_attr(not(target_arch = "wasm32"), derive(JsonSchema))]
 #[serde(crate = "near_sdk::serde")]
 pub struct RefundEntry {

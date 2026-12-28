@@ -41,7 +41,7 @@ container_build_command = [
 # GlobalContractId is always available since near-sdk 5.25. The `global-contracts`
 # feature remains only as a no-op and is intentionally not enabled.
 near-sdk = { version = "5.33.0", features = ["legacy"] }
-borsh = { version = "1.9.0", features = ["derive"] }
+borsh = { version = "1.9.0", features = ["derive", "unstable__schema"] }
 schemars = { version = "0.8.22", features = ["derive"] }
 
 [dev-dependencies]
