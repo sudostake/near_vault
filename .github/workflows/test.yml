@@ -112,6 +112,6 @@ jobs:
       - name: Build integration-test vault WASM
         run: bash scripts/build_integration_wasm.sh
       - name: Setup kernel parameters
-        run: bash scripts/set_kernel_params.sh
+        run: sudo bash scripts/set_kernel_params.sh
       - name: Run integration tests
         run: cargo test --locked --features integration-test --tests -- --test-threads=1
