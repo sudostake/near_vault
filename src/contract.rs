@@ -4,7 +4,7 @@ use crate::types::{
     StorageKey, UnstakeEntry,
 };
 use near_sdk::collections::{UnorderedMap, UnorderedSet};
-use near_sdk::{env, near, AccountId, GlobalContractId, PanicOnDefault};
+use near_sdk::{env, near, AccountId, CryptoHash, GlobalContractId, PanicOnDefault};
 
 /// Represents the complete on-chain state of a single SudoStake vault instance.
 /// A vault allows its owner to stake NEAR, request liquidity against it, and manage repayments or liquidation flows.
@@ -15,8 +15,8 @@ pub struct Vault {
     pub owner: AccountId,
     /// Vault index assigned by the factory at creation (used to generate subaccount name).
     pub index: u64,
-    /// NEP-0591 global contract identifier this vault was created from.
-    pub global_contract_id: GlobalContractId,
+    /// Immutable NEP-0591 code hash this vault was created from.
+    pub code_hash: CryptoHash,
     /// Set of validators currently holding delegated stake from this vault.
     pub active_validators: UnorderedSet<AccountId>,
     /// Tracks unstaked NEAR and the epoch in which each unstake was requested, grouped per validator.
@@ -59,6 +59,9 @@ impl Vault {
             "Contract already initialized"
         );
 
+        let code_hash = extract_immutable_code_hash(&global_contract_id);
+        let global_contract_id = GlobalContractId::CodeHash(code_hash);
+
         log_event!(
             "vault_created",
             near_sdk::serde_json::json!({
@@ -72,7 +75,7 @@ impl Vault {
         Self {
             owner,
             index,
-            global_contract_id,
+            code_hash,
             active_validators: UnorderedSet::new(StorageKey::ActiveValidators),
             unstake_entries: UnorderedMap::new(StorageKey::UnstakeEntries),
             liquidity_request: None,
@@ -84,6 +87,26 @@ impl Vault {
             processing_state: ProcessingState::Idle,
             processing_since: 0,
             is_listed_for_takeover: false,
+        }
+    }
+}
+
+impl Vault {
+    /// Returns the immutable global contract identifier this vault was created from.
+    pub(crate) fn stored_global_contract_id(&self) -> GlobalContractId {
+        GlobalContractId::CodeHash(self.code_hash)
+    }
+}
+
+/// Accepts only an immutable code-hash global contract.
+///
+/// Account-id global contracts are rejected because the code behind that account
+/// can change after the vault is minted.
+pub(crate) fn extract_immutable_code_hash(global_contract_id: &GlobalContractId) -> CryptoHash {
+    match global_contract_id {
+        GlobalContractId::CodeHash(code_hash) => *code_hash,
+        GlobalContractId::AccountId(_) => {
+            env::panic_str("Only immutable code-hash global contracts are supported")
         }
     }
 }

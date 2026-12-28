@@ -7,7 +7,7 @@ use near_sdk::{
     json_types::U128,
     mock::{MockAction, Receipt},
     test_utils::VMContextBuilder,
-    AccountId, GlobalContractId, NearToken,
+    AccountId, CryptoHash, GlobalContractId, NearToken,
 };
 
 pub const YOCTO_NEAR: u128 = 10u128.pow(24);
@@ -28,8 +28,12 @@ pub fn owner() -> AccountId {
     "owner.near".parse().unwrap()
 }
 
+pub fn test_code_hash() -> CryptoHash {
+    [7u8; 32]
+}
+
 pub fn test_global_contract_id() -> GlobalContractId {
-    GlobalContractId::AccountId("vault.near".parse().unwrap())
+    GlobalContractId::CodeHash(test_code_hash())
 }
 
 pub fn new_test_vault(owner: AccountId, index: u64) -> Vault {

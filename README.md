@@ -12,10 +12,9 @@ The factory initializes every minted vault with:
 new(owner: AccountId, index: u64, global_contract_id: GlobalContractId)
 ```
 
-`global_contract_id` replaces the old `version: u64` field. It is stored on the vault and returned by `get_global_contract_id()` and `get_vault_state()`. JSON uses the near-sdk shape, which is the same on 5.24.1 and 5.33.0:
+`global_contract_id` replaces the old `version: u64` field. `new` accepts only an immutable code hash. An account-id global contract is rejected with `Only immutable code-hash global contracts are supported`, because the code behind that account can change after the vault is minted. The vault stores the validated hash and returns `GlobalContractId::CodeHash(...)` from `get_global_contract_id()` and `get_vault_state()`. JSON uses the near-sdk shape:
 
 ```json
-{ "account_id": "vault.near" }
 { "hash": "4reLvkAWfqk5fsqio1KLudk46cqRz9erQdaHkWZKMJDZ" }
 ```
 

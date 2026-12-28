@@ -11,6 +11,9 @@ use near_workspaces::types::SecretKey;
 use near_workspaces::{network::Sandbox, sandbox, Account, Contract, Worker};
 use serde_json::json;
 
+/// Base58 encoding of the 32-byte test code hash `[7u8; 32]`.
+pub const TEST_VAULT_CODE_HASH: &str = "US517G5965aydkZ46HS38QLi7UQiSojurfbQfKCELFx";
+
 const VAULT_WASM_PATH: &str = "tests/res/vault.wasm";
 const STAKING_POOL_WASM_PATH: &str = "third_party/wasm/staking_pool.wasm";
 const FT_WASM_PATH: &str = "third_party/wasm/fungible_token.wasm";
@@ -178,7 +181,7 @@ pub async fn initialize_test_vault(root: &Account) -> anyhow::Result<Instantiate
         .args_json(json!({
             "owner": root.id(),
             "index": 0,
-            "global_contract_id": { "account_id": "vault.near" }
+            "global_contract_id": { "hash": TEST_VAULT_CODE_HASH }
         }))
         .transact()
         .await?;
@@ -213,7 +216,7 @@ pub async fn initialize_test_vault_on_sub_account(
         .args_json(json!({
             "owner": root.id(),
             "index": 0,
-            "global_contract_id": { "account_id": "vault.near" }
+            "global_contract_id": { "hash": TEST_VAULT_CODE_HASH }
         }))
         .transact()
         .await?;

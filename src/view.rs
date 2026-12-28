@@ -14,7 +14,7 @@ impl Vault {
         VaultViewState {
             owner: self.owner.clone(),
             index: self.index,
-            global_contract_id: self.global_contract_id.clone(),
+            global_contract_id: self.stored_global_contract_id(),
             liquidity_request: self.liquidity_request.clone(),
             accepted_offer: self.accepted_offer.clone(),
             is_listed_for_takeover: self.is_listed_for_takeover,
@@ -37,7 +37,7 @@ impl Vault {
 
     /// Returns the NEP-0591 global contract identifier this vault was created from.
     pub fn get_global_contract_id(&self) -> GlobalContractId {
-        self.global_contract_id.clone()
+        self.stored_global_contract_id()
     }
 
     /// Returns a list of active validator account IDs this vault is currently staked with.
