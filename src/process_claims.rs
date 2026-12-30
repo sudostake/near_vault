@@ -190,7 +190,7 @@ impl Vault {
         }
 
         let available = self.get_available_balance().as_yoctonear();
-        if available > 0 && available < stats.remaining_debt {
+        if available > 0 && available < stats.remaining_debt && !self.active_validators.is_empty() {
             let shortfall = stats.remaining_debt - available;
             if stats.maturing_total < shortfall {
                 return self.query_additional_unstaking();
@@ -271,6 +271,9 @@ impl Vault {
     /// Query validators to figure out how much more needs to be unstaked.
     fn query_additional_unstaking(&mut self) -> Promise {
         let validators = self.get_ordered_validator_list();
+        if validators.is_empty() {
+            return self.wait_for_unstake_progress(WAITING_REASON_NO_STAKE);
+        }
         self.batch_query_total_staked(validators, |validator_ids| {
             Self::ext(env::current_account_id())
                 .with_static_gas(GAS_FOR_CALLBACK_ON_TOTAL_STAKED_PROCESS_CLAIMS)
@@ -377,13 +380,9 @@ impl Vault {
             return self.wait_for_unstake_progress(WAITING_REASON_UNSTAKING);
         }
 
-        let mut instructions: Vec<(AccountId, u128, bool)> = Vec::new();
+        let mut candidates: Vec<(bool, AccountId, u128)> = Vec::new();
 
         for (idx, validator_id) in validator_ids.into_iter().enumerate() {
-            if deficit == 0 {
-                break;
-            }
-
             let Some(staked) = self.staked_balance_from_result(idx as u64, &validator_id) else {
                 continue;
             };
@@ -393,12 +392,26 @@ impl Vault {
                 continue;
             }
 
+            let has_pending_unstake = self.unstake_entries.get(&validator_id).is_some();
+            candidates.push((has_pending_unstake, validator_id, staked));
+        }
+
+        // Prefer validators without an in-flight unstake entry so we avoid resetting
+        // an existing 4-epoch unlock timer unless all other stake is exhausted.
+        candidates.sort_by_key(|(has_pending, _, _)| *has_pending);
+
+        let mut instructions: Vec<(AccountId, u128, bool)> = Vec::new();
+        for (_, validator_id, staked) in candidates {
+            if deficit == 0 {
+                break;
+            }
+
             let amount = staked.min(deficit);
             if amount == 0 {
                 continue;
             }
 
-            instructions.push((validator_id.clone(), amount, amount == staked));
+            instructions.push((validator_id, amount, amount == staked));
             deficit -= amount;
         }
 
@@ -443,6 +456,9 @@ impl Vault {
     #[private]
     pub fn on_batch_unstake(&mut self, entries: Vec<(AccountId, u128, bool)>) -> Promise {
         self.log_gas_checkpoint("on_batch_unstake");
+        // Snapshot liquid balance before writing new unstake_entries so the payout
+        // matches the available figure used in on_total_staked_process_claims.
+        let available = self.get_available_balance().as_yoctonear();
 
         for (idx, (validator, amount, removed_entire_stake)) in entries.into_iter().enumerate() {
             match crate::internal::callback_result(idx as u64) {
@@ -477,7 +493,6 @@ impl Vault {
         }
 
         let lender = self.lender_account();
-        let available = self.get_available_balance().as_yoctonear();
         if let Some(promise) = self.try_payout_liquid_balance(&lender, available) {
             return promise;
         }

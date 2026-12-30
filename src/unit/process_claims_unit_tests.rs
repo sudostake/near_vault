@@ -19,6 +19,7 @@ use near_sdk::{
 };
 
 const VALIDATOR_A: &str = "validator-a.testnet";
+const VALIDATOR_B: &str = "validator-b.testnet";
 fn expiry_timestamp() -> u64 {
     let request = create_valid_liquidity_request("usdc.test.near".parse().unwrap());
     request.duration * NANOS_PER_SECOND + 1
@@ -620,4 +621,173 @@ fn lender_payout_failure_retains_state() {
 
     assert!(vault.liquidation.is_some());
     assert_eq!(vault.processing_state, ProcessingState::Idle);
+}
+
+#[test]
+fn on_batch_unstake_payout_plus_maturing_covers_debt_despite_storage_growth() {
+    let epoch = 200;
+    let mut vault = initialise_liquidation_context(5, None, epoch);
+    enable_active_validator(&mut vault, VALIDATOR_A);
+    enable_active_validator(&mut vault, VALIDATOR_B);
+    vault.liquidation = Some(Liquidation {
+        liquidated: NearToken::from_yoctonear(0),
+    });
+    vault.processing_state = ProcessingState::ProcessClaims;
+
+    let initial_balance = NearToken::from_near(4);
+    let mut builder = context_builder(0, None, expiry_timestamp(), epoch);
+    builder.storage_usage(800).account_balance(initial_balance);
+    set_env_with_promise_results(
+        builder,
+        vec![
+            promise_success_result(format!(r#""{}""#, 2 * YOCTO_NEAR).as_bytes()),
+            promise_success_result(format!(r#""{}""#, 4 * YOCTO_NEAR).as_bytes()),
+        ],
+    );
+
+    let avail_at_sizing = vault.get_available_balance().as_yoctonear();
+    let collateral = vault
+        .liquidity_request
+        .as_ref()
+        .unwrap()
+        .collateral
+        .as_yoctonear();
+    let expected_deficit = collateral - avail_at_sizing;
+
+    let v_a: AccountId = VALIDATOR_A.parse().unwrap();
+    let v_b: AccountId = VALIDATOR_B.parse().unwrap();
+    let _ = vault.on_total_staked_process_claims(vec![v_a.clone(), v_b.clone()]);
+
+    let unstake_a = 2 * YOCTO_NEAR;
+    let unstake_b = expected_deficit - unstake_a;
+    let mut builder = context_builder(0, None, expiry_timestamp(), epoch);
+    builder.storage_usage(800).account_balance(initial_balance);
+    set_env_with_promise_results(
+        builder,
+        vec![promise_success_result(&[]), promise_success_result(&[])],
+    );
+
+    let _ = vault.on_batch_unstake(vec![
+        (v_a.clone(), unstake_a, true),
+        (v_b.clone(), unstake_b, false),
+    ]);
+
+    let receipts = get_created_receipts();
+    let paid = find_transfer_to(&receipts, &alice())
+        .expect("expected lender payout")
+        .as_yoctonear();
+    assert_eq!(
+        paid, avail_at_sizing,
+        "payout must match pre-write available"
+    );
+
+    vault.liquidation.as_mut().unwrap().liquidated = NearToken::from_yoctonear(paid);
+    vault.processing_state = ProcessingState::Idle;
+
+    let remaining = collateral - paid;
+    let maturing: u128 = vault.unstake_entries.iter().map(|(_, e)| e.amount).sum();
+    assert_eq!(
+        maturing, remaining,
+        "maturing unstake must cover remaining debt exactly"
+    );
+
+    let mut builder = context_builder(0, Some(1), expiry_timestamp() + 10, epoch + 1);
+    builder
+        .storage_usage(1100)
+        .account_balance(NearToken::from_yoctonear(
+            initial_balance.as_yoctonear() - paid + 1,
+        ));
+    testing_env!(builder.build());
+
+    let _ = vault.process_claims();
+    assert_eq!(
+        vault.processing_state,
+        ProcessingState::Idle,
+        "should wait and release lock"
+    );
+    assert_eq!(
+        vault.unstake_entries.get(&v_b).unwrap().epoch_height,
+        epoch,
+        "must not reset unlock epoch on repeat call"
+    );
+    assert!(
+        near_sdk::test_utils::get_logs()
+            .iter()
+            .any(|l| l.contains("NEAR unstaking")),
+        "expected waiting log"
+    );
+}
+
+#[test]
+fn on_total_staked_prefers_validator_without_pending_unstake() {
+    let epoch = 200;
+    let mut vault = initialise_liquidation_context(0, None, epoch);
+    enable_active_validator(&mut vault, VALIDATOR_A);
+    enable_active_validator(&mut vault, VALIDATOR_B);
+    insert_unstake_entry(&mut vault, VALIDATOR_A, YOCTO_NEAR, epoch);
+    vault.liquidation = Some(Liquidation {
+        liquidated: NearToken::from_yoctonear(0),
+    });
+    vault.processing_state = ProcessingState::ProcessClaims;
+
+    let builder = context_builder(0, None, expiry_timestamp(), epoch + 1);
+    set_env_with_promise_results(
+        builder,
+        vec![
+            promise_success_result(format!(r#""{}""#, 5 * YOCTO_NEAR).as_bytes()),
+            promise_success_result(format!(r#""{}""#, 5 * YOCTO_NEAR).as_bytes()),
+        ],
+    );
+
+    let v_a: AccountId = VALIDATOR_A.parse().unwrap();
+    let v_b: AccountId = VALIDATOR_B.parse().unwrap();
+    let _ = vault.on_total_staked_process_claims(vec![v_a.clone(), v_b.clone()]);
+
+    let receipts = get_created_receipts();
+    let unstake_receivers: Vec<AccountId> = receipts
+        .iter()
+        .filter(|r| r.receiver_id == v_a || r.receiver_id == v_b)
+        .map(|r| r.receiver_id.clone())
+        .collect();
+    assert_eq!(
+        unstake_receivers,
+        vec![v_b],
+        "should unstake from validator without pending entry first"
+    );
+}
+
+#[test]
+fn process_claims_does_not_panic_when_active_validators_empty() {
+    let epoch = 200;
+    let mut vault = initialise_liquidation_context(0, None, epoch);
+    vault.liquidation = Some(Liquidation {
+        liquidated: NearToken::from_yoctonear(0),
+    });
+
+    let mut builder = context_builder(0, Some(1), expiry_timestamp(), epoch);
+    builder
+        .storage_usage(800)
+        .account_balance(NearToken::from_near(4));
+    testing_env!(builder.build());
+    let _ = vault.process_claims();
+    let receipts = get_created_receipts();
+    assert!(
+        find_transfer_to(&receipts, &alice()).is_some(),
+        "should pay available liquid balance even when active_validators is empty"
+    );
+
+    vault.processing_state = ProcessingState::Idle;
+    let mut builder = context_builder(0, Some(1), expiry_timestamp(), epoch);
+    builder
+        .storage_usage(800)
+        .account_balance(NearToken::from_near(2));
+    testing_env!(builder.build());
+    let _ = vault.process_claims();
+    assert_eq!(vault.processing_state, ProcessingState::Idle);
+    assert!(
+        near_sdk::test_utils::get_logs()
+            .iter()
+            .any(|l| l.contains("no staked NEAR available to unstake")),
+        "expected no-stake waiting log"
+    );
 }
