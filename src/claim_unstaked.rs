@@ -5,6 +5,7 @@ use crate::contract::VaultExt;
 use crate::ext::ext_self;
 use crate::ext::ext_staking_pool;
 use crate::log_event;
+use crate::types::prepaid_gas_for_claim_unstaked;
 use crate::types::ProcessingState;
 use crate::types::GAS_FOR_CALLBACK;
 use crate::types::GAS_FOR_WITHDRAW_ALL;
@@ -50,6 +51,7 @@ impl Vault {
             "Cannot claim unstaked NEAR while liquidation is in progress"
         );
 
+        self.require_prepaid_gas(prepaid_gas_for_claim_unstaked());
         // Lock the vault for **ClaimUnstaked** workflow
         self.acquire_processing_lock(ProcessingState::ClaimUnstaked);
 

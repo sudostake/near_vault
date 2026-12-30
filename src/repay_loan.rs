@@ -4,7 +4,7 @@ use crate::{
     contract::{Vault, VaultExt},
     ext::ext_fungible_token,
     log_event,
-    types::{ProcessingState, GAS_FOR_CALLBACK, GAS_FOR_FT_TRANSFER},
+    types::{prepaid_gas_for_repay_loan, ProcessingState, GAS_FOR_CALLBACK, GAS_FOR_FT_TRANSFER},
 };
 use near_sdk::near;
 use near_sdk::{
@@ -52,6 +52,7 @@ impl Vault {
         let lender = offer.lender.clone();
         let token = request.token.clone();
 
+        self.require_prepaid_gas(prepaid_gas_for_repay_loan());
         // Lock the vault for **RepayLoan** workflow
         self.acquire_processing_lock(ProcessingState::RepayLoan);
 

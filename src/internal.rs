@@ -2,11 +2,12 @@ use crate::contract::Vault;
 use crate::ext::{ext_fungible_token, ext_self, ext_staking_pool};
 use crate::log_event;
 use crate::types::{
-    CounterOffer, ProcessingState, RefundBatchItem, RefundEntry, UnstakeEntry, GAS_FOR_FT_TRANSFER,
-    GAS_FOR_VIEW_CALL, GAS_FOR_WITHDRAW_ALL, LOCK_TIMEOUT, STORAGE_BUFFER,
+    gas_for_batch_refund_callback, CounterOffer, ProcessingState, RefundBatchItem, RefundEntry,
+    UnstakeEntry, GAS_FOR_CALLBACK, GAS_FOR_FT_TRANSFER, GAS_FOR_VIEW_CALL, GAS_FOR_WITHDRAW_ALL,
+    LOCK_TIMEOUT, STORAGE_BUFFER,
 };
 use near_sdk::json_types::U128;
-use near_sdk::{env, require, AccountId, EpochHeight, NearToken, Promise, PromiseError};
+use near_sdk::{env, require, AccountId, EpochHeight, Gas, NearToken, Promise, PromiseError};
 
 /// Bound for cross-contract callback payloads read with `promise_result_checked`.
 /// Staked-balance and transfer receipts are far smaller; the cap avoids an unbounded register read.
@@ -38,6 +39,20 @@ impl Vault {
         let id = self.refund_nonce;
         self.refund_nonce += 1;
         id
+    }
+
+    /// Abort before any lock or state mutation when the receipt cannot pay for
+    /// the static reservations this call is about to schedule.
+    pub(crate) fn require_prepaid_gas(&self, required: Gas) {
+        let attached = env::prepaid_gas();
+        require!(
+            attached >= required,
+            format!(
+                "Insufficient prepaid gas: attached {} Tgas, required {} Tgas",
+                attached.as_tgas(),
+                required.as_tgas()
+            )
+        );
     }
 
     /// Logs a checkpoint showing the remaining prepaid gas for debugging purposes.
@@ -123,8 +138,10 @@ impl Vault {
             );
         }
 
+        let refund_count = refund_metadata.len() as u64;
         let _ = batch.then(
             ext_self::ext(env::current_account_id())
+                .with_static_gas(gas_for_batch_refund_callback(refund_count))
                 .on_batch_refunds_complete(token, refund_metadata),
         );
     }
@@ -148,12 +165,16 @@ impl Vault {
             .with_attached_deposit(NearToken::from_yoctonear(1))
             .with_static_gas(GAS_FOR_FT_TRANSFER)
             .ft_transfer(offer.proposer.clone(), offer.amount, None)
-            .then(ext_self::ext(env::current_account_id()).on_refund_complete(
-                refund_id,
-                offer.proposer.clone(),
-                offer.amount,
-                token_address,
-            ))
+            .then(
+                ext_self::ext(env::current_account_id())
+                    .with_static_gas(GAS_FOR_CALLBACK)
+                    .on_refund_complete(
+                        refund_id,
+                        offer.proposer.clone(),
+                        offer.amount,
+                        token_address,
+                    ),
+            )
     }
 
     /// Chains `withdraw_all` calls for the given list of validators,

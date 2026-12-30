@@ -5,7 +5,7 @@ use crate::ext::ext_staking_pool;
 use crate::log_event;
 use crate::types::ProcessingState;
 use crate::types::MAX_ACTIVE_VALIDATORS;
-use crate::types::{GAS_FOR_CALLBACK, GAS_FOR_DEPOSIT_AND_STAKE};
+use crate::types::{prepaid_gas_for_delegate, GAS_FOR_CALLBACK, GAS_FOR_DEPOSIT_AND_STAKE};
 use near_sdk::near;
 use near_sdk::{assert_one_yocto, env, require, AccountId, NearToken, Promise};
 
@@ -54,6 +54,7 @@ impl Vault {
             "Cannot delegate while liquidation is in progress"
         );
 
+        self.require_prepaid_gas(prepaid_gas_for_delegate());
         self.acquire_processing_lock(ProcessingState::Delegate);
 
         ext_staking_pool::ext(validator.clone())

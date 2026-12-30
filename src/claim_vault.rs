@@ -2,7 +2,7 @@
 
 use crate::contract::{Vault, VaultExt};
 use crate::log_event;
-use crate::types::{ProcessingState, GAS_FOR_CALLBACK};
+use crate::types::{prepaid_gas_for_claim_vault, ProcessingState, GAS_FOR_CALLBACK};
 use near_sdk::near;
 
 use near_sdk::json_types::U128;
@@ -14,6 +14,7 @@ impl Vault {
     #[payable]
     pub fn claim_vault(&mut self) -> Promise {
         self.assert_vault_listed_for_takeover();
+        self.require_prepaid_gas(prepaid_gas_for_claim_vault());
         self.ensure_processing_idle();
 
         let claimant = env::predecessor_account_id();

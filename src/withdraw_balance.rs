@@ -4,7 +4,7 @@ use crate::contract::Vault;
 use crate::contract::VaultExt;
 use crate::ext::ext_fungible_token;
 use crate::log_event;
-use crate::types::GAS_FOR_FT_TRANSFER;
+use crate::types::{prepaid_gas_for_withdraw_ft, GAS_FOR_FT_TRANSFER};
 use near_sdk::near;
 use near_sdk::require;
 use near_sdk::NearToken;
@@ -34,6 +34,10 @@ impl Vault {
 
         // ✅ Enforce withdrawal rules based on liquidity state and token
         self.ensure_owner_can_withdraw(token_address.as_ref());
+
+        if token_address.is_some() {
+            self.require_prepaid_gas(prepaid_gas_for_withdraw_ft());
+        }
 
         // Determine the recipient of the withdrawal
         let recipient = to.unwrap_or_else(|| self.owner.clone());

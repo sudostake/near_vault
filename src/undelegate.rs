@@ -6,12 +6,12 @@ use crate::ext::ext_staking_pool;
 use crate::log_event;
 use crate::types::ProcessingState;
 use crate::types::GAS_FOR_VIEW_CALL;
-use crate::types::{GAS_FOR_CALLBACK, GAS_FOR_UNSTAKE};
+use crate::types::{
+    gas_for_on_unstake_complete, prepaid_gas_for_undelegate, GAS_FOR_CALLBACK, GAS_FOR_UNSTAKE,
+};
 use near_sdk::json_types::U128;
 use near_sdk::near;
-use near_sdk::{assert_one_yocto, env, require, AccountId, Gas, NearToken, Promise};
-
-const GAS_FOR_CALLBACK_ON_UNSTAKE_COMPLETE: Gas = Gas::from_tgas(200);
+use near_sdk::{assert_one_yocto, env, require, AccountId, NearToken, Promise};
 
 #[near]
 impl Vault {
@@ -41,6 +41,7 @@ impl Vault {
             "Cannot undelegate when a liquidity request is open"
         );
 
+        self.require_prepaid_gas(prepaid_gas_for_undelegate());
         // Lock the vault for **Undelegate** workflow
         self.acquire_processing_lock(ProcessingState::Undelegate);
 
@@ -50,7 +51,7 @@ impl Vault {
             .unstake(U128::from(amount.as_yoctonear()))
             .then(
                 Self::ext(env::current_account_id())
-                    .with_static_gas(GAS_FOR_CALLBACK_ON_UNSTAKE_COMPLETE)
+                    .with_static_gas(gas_for_on_unstake_complete())
                     .on_unstake_complete(validator, amount),
             )
     }

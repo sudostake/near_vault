@@ -3,6 +3,7 @@
 use crate::{
     contract::{Vault, VaultExt},
     log_event,
+    types::prepaid_gas_for_single_refund,
 };
 use near_sdk::near;
 use near_sdk::{assert_one_yocto, env, require};
@@ -31,6 +32,7 @@ impl Vault {
         );
 
         self.ensure_processing_idle();
+        self.require_prepaid_gas(prepaid_gas_for_single_refund());
 
         let caller = env::predecessor_account_id();
 
