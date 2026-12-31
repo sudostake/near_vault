@@ -3,13 +3,12 @@
 use near_sdk::NearToken;
 use serde_json::json;
 
-use test_utils::{
+use common::{
     get_usdc_balance, initialize_test_token, initialize_test_vault_on_sub_account,
     register_account_with_token, VAULT_CALL_GAS,
 };
 
-#[path = "test_utils.rs"]
-mod test_utils;
+mod common;
 
 #[tokio::test]
 async fn test_ft_on_transfer_refunds_invalid_message() -> anyhow::Result<()> {

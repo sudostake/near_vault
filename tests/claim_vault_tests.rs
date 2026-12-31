@@ -1,15 +1,14 @@
 #![cfg(feature = "integration-test")]
 
+use common::{setup_sandbox_and_accounts, VaultViewState, VAULT_CALL_GAS};
 use near_sdk::{json_types::U128, NearToken};
-use test_utils::{setup_sandbox_and_accounts, VaultViewState, VAULT_CALL_GAS};
 
-#[path = "test_utils.rs"]
-mod test_utils;
+mod common;
 
 #[tokio::test]
 async fn test_claim_vault_success_transfers_ownership() -> anyhow::Result<()> {
     let (_, root, new_vault_owner) = setup_sandbox_and_accounts().await?;
-    let vault = test_utils::initialize_test_vault_on_sub_account(&root)
+    let vault = common::initialize_test_vault_on_sub_account(&root)
         .await?
         .contract;
 
@@ -77,7 +76,7 @@ async fn test_claim_vault_success_transfers_ownership() -> anyhow::Result<()> {
 #[tokio::test]
 async fn test_claim_vault_rejects_when_not_listed() -> anyhow::Result<()> {
     let (_, root, buyer) = setup_sandbox_and_accounts().await?;
-    let vault = test_utils::initialize_test_vault_on_sub_account(&root)
+    let vault = common::initialize_test_vault_on_sub_account(&root)
         .await?
         .contract;
 
@@ -106,7 +105,7 @@ async fn test_claim_vault_rejects_when_not_listed() -> anyhow::Result<()> {
 #[tokio::test]
 async fn test_claim_vault_rejects_wrong_deposit() -> anyhow::Result<()> {
     let (_, root, buyer) = setup_sandbox_and_accounts().await?;
-    let vault = test_utils::initialize_test_vault_on_sub_account(&root)
+    let vault = common::initialize_test_vault_on_sub_account(&root)
         .await?
         .contract;
 
@@ -142,7 +141,7 @@ async fn test_claim_vault_rejects_wrong_deposit() -> anyhow::Result<()> {
 #[tokio::test]
 async fn test_claim_vault_rejects_self_claim() -> anyhow::Result<()> {
     let (_, root, _) = setup_sandbox_and_accounts().await?;
-    let vault = test_utils::initialize_test_vault_on_sub_account(&root)
+    let vault = common::initialize_test_vault_on_sub_account(&root)
         .await?
         .contract;
 
@@ -184,7 +183,7 @@ async fn test_claim_vault_cannot_be_claimed_twice() -> anyhow::Result<()> {
         .await?
         .into_result()?;
 
-    let vault = test_utils::initialize_test_vault_on_sub_account(&root)
+    let vault = common::initialize_test_vault_on_sub_account(&root)
         .await?
         .contract;
 

@@ -374,6 +374,50 @@ mod tests {
         assert!(GAS_FOR_CALLBACK >= with_safety(MEASURED_LEAF_CALLBACK_BURNT));
         assert!(GAS_FOR_VIEW_CALL >= with_safety(MEASURED_VIEW_BURNT));
         assert!(GAS_FOR_FT_TRANSFER >= with_safety(MEASURED_FT_TRANSFER_BURNT));
+        assert!(GAS_FOR_ENTRY_EXECUTION >= with_safety(MEASURED_ENTRY_BURNT));
+        assert!(
+            GAS_FOR_ACCEPT_COUNTER_OFFER_EXECUTION
+                >= with_safety(MEASURED_ACCEPT_COUNTER_OFFER_BURNT_N6)
+        );
+        assert!(
+            gas_for_batch_refund_callback(6)
+                >= with_safety(MEASURED_BATCH_REFUND_CALLBACK_BURNT_N6)
+        );
+    }
+
+    #[test]
+    fn recommended_prepaid_matches_method_reservations() {
+        assert_eq!(RECOMMENDED_PREPAID_DELEGATE, prepaid_gas_for_delegate());
+        assert_eq!(RECOMMENDED_PREPAID_UNDELEGATE, prepaid_gas_for_undelegate());
+        assert_eq!(
+            RECOMMENDED_PREPAID_CLAIM_UNSTAKED,
+            prepaid_gas_for_claim_unstaked()
+        );
+        assert_eq!(
+            RECOMMENDED_PREPAID_REQUEST_LIQUIDITY_MAX,
+            prepaid_gas_for_request_liquidity(MAX_ACTIVE_VALIDATORS)
+        );
+        assert_eq!(RECOMMENDED_PREPAID_REPAY_LOAN, prepaid_gas_for_repay_loan());
+        assert_eq!(
+            RECOMMENDED_PREPAID_CLAIM_VAULT,
+            prepaid_gas_for_claim_vault()
+        );
+        assert_eq!(
+            RECOMMENDED_PREPAID_PROCESS_CLAIMS_WITHDRAW_MAX,
+            prepaid_gas_for_process_claims_withdraw(MAX_ACTIVE_VALIDATORS, MAX_ACTIVE_VALIDATORS)
+        );
+        assert_eq!(
+            RECOMMENDED_PREPAID_ACCEPT_COUNTER_OFFER_MAX,
+            prepaid_gas_for_refunds(MAX_COUNTER_OFFERS.saturating_sub(1))
+        );
+        assert_eq!(
+            RECOMMENDED_PREPAID_CANCEL_LIQUIDITY_MAX,
+            prepaid_gas_for_refunds(MAX_COUNTER_OFFERS)
+        );
+        assert_eq!(
+            RECOMMENDED_PREPAID_FT_ON_TRANSFER_EVICT,
+            prepaid_gas_for_ft_on_transfer(0, true)
+        );
     }
 
     #[test]

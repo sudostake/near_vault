@@ -1,26 +1,24 @@
 #![cfg(feature = "integration-test")]
 
 use anyhow::Ok;
+use common::{
+    create_test_validator, get_usdc_balance, initialize_test_token, initialize_test_vault,
+    make_apply_counter_offer_msg, register_account_with_token, VaultViewState, VAULT_CALL_GAS,
+};
 use near_sdk::{json_types::U128, AccountId, NearToken};
 use near_vault::types::APPLY_COUNTER_OFFER_ACTION;
 use serde_json::json;
-use test_utils::{
-    create_test_validator, get_usdc_balance, initialize_test_token, initialize_test_vault,
-    make_apply_counter_offer_msg, register_account_with_token, VaultViewState, MAX_COUNTER_OFFERS,
-    VAULT_CALL_GAS,
-};
 
-#[path = "test_lock.rs"]
-mod test_lock;
-#[path = "test_utils.rs"]
-mod test_utils;
+mod common;
+
+use near_vault::types::MAX_COUNTER_OFFERS;
 
 // TODO: Cover try_add_counter_offer lock contention once we can simulate delayed callbacks in the
 // sandbox.
 
 #[tokio::test]
 async fn test_counter_offer_is_accepted_and_saved() -> anyhow::Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     // Set up sandbox and accounts
     let worker = near_workspaces::sandbox().await?;
     let root = worker.root_account()?;
@@ -135,7 +133,7 @@ async fn test_counter_offer_is_accepted_and_saved() -> anyhow::Result<()> {
 
 #[tokio::test]
 async fn test_counter_offer_eviction_after_max_offer() -> anyhow::Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     // Set up sandbox and accounts
     let worker = near_workspaces::sandbox().await?;
     let root = worker.root_account()?;
@@ -303,7 +301,7 @@ async fn test_counter_offer_eviction_after_max_offer() -> anyhow::Result<()> {
 
 #[tokio::test]
 async fn test_counter_offer_fails_when_no_request_exists() -> anyhow::Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     let worker = near_workspaces::sandbox().await?;
     let root = worker.root_account()?;
     let token = initialize_test_token(&root).await?;
@@ -370,7 +368,7 @@ async fn test_counter_offer_fails_when_no_request_exists() -> anyhow::Result<()>
 
 #[tokio::test]
 async fn test_counter_offer_rejects_if_not_better_than_best() -> anyhow::Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     let worker = near_workspaces::sandbox().await?;
     let root = worker.root_account()?;
     let validator = create_test_validator(&worker, &root).await?;
@@ -501,7 +499,7 @@ async fn test_counter_offer_rejects_if_not_better_than_best() -> anyhow::Result<
 
 #[tokio::test]
 async fn test_counter_offer_rejects_duplicate_proposer() -> anyhow::Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     let worker = near_workspaces::sandbox().await?;
     let root = worker.root_account()?;
     let validator = create_test_validator(&worker, &root).await?;
@@ -619,7 +617,7 @@ async fn test_counter_offer_rejects_duplicate_proposer() -> anyhow::Result<()> {
 
 #[tokio::test]
 async fn test_counter_offer_rejects_on_message_mismatch() -> anyhow::Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     let worker = near_workspaces::sandbox().await?;
     let root = worker.root_account()?;
     let validator = create_test_validator(&worker, &root).await?;
@@ -703,7 +701,7 @@ async fn test_counter_offer_rejects_on_message_mismatch() -> anyhow::Result<()> 
 
 #[tokio::test]
 async fn test_counter_offer_rejects_after_request_accepted() -> anyhow::Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
 
     let worker = near_workspaces::sandbox().await?;
     let root = worker.root_account()?;

@@ -1,18 +1,19 @@
 #![cfg(feature = "integration-test")]
 
 use anyhow::Ok;
+use common::{
+    create_test_validator, initialize_test_vault_on_sub_account, make_apply_counter_offer_msg,
+    register_account_with_token, setup_contracts, setup_sandbox_and_accounts, RefundEntry,
+    VaultViewState, VAULT_CALL_GAS,
+};
 use near_sdk::json_types::U128;
 use near_sdk::NearToken;
 use near_workspaces::{network::Sandbox, Account, Contract, Worker};
 use serde_json::json;
-use test_utils::{
-    create_test_validator, initialize_test_vault_on_sub_account, make_apply_counter_offer_msg,
-    register_account_with_token, setup_contracts, setup_sandbox_and_accounts, RefundEntry,
-    VaultViewState, MAX_COUNTER_OFFERS, VAULT_CALL_GAS,
-};
 
-#[path = "test_utils.rs"]
-mod test_utils;
+mod common;
+
+use near_vault::types::MAX_COUNTER_OFFERS;
 
 pub async fn simulate_failed_claim_vault(
 ) -> anyhow::Result<(Worker<Sandbox>, Contract, Account, Account, Account)> {

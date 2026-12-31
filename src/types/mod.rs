@@ -4,12 +4,12 @@ pub mod constants;
 pub mod enums;
 pub mod gas;
 pub mod messages;
-pub mod storage_keys;
+pub mod storage;
 pub mod structs;
 
 pub use constants::*;
 pub use enums::*;
 pub use gas::*;
 pub use messages::*;
-pub use storage_keys::*;
+pub use storage::*;
 pub use structs::*;

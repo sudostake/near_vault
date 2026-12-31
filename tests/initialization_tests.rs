@@ -1,11 +1,10 @@
 #![cfg(feature = "integration-test")]
 
-#[path = "test_utils.rs"]
-mod test_utils;
+mod common;
 
+use common::{initialize_test_vault, TEST_VAULT_CODE_HASH};
 use near_workspaces::{network::Sandbox, Account, Worker};
 use serde_json::json;
-use test_utils::{initialize_test_vault, TEST_VAULT_CODE_HASH};
 
 #[tokio::test]
 async fn test_vault_initialization() -> anyhow::Result<()> {

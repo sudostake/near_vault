@@ -1,18 +1,19 @@
 #![cfg(feature = "integration-test")]
 
 use anyhow::Result;
+use common::{
+    create_named_test_validator, request_and_accept_liquidity, setup_contracts,
+    setup_sandbox_and_accounts, UnstakeEntry, VaultViewState, VAULT_CALL_GAS,
+};
 use near_sdk::{json_types::U128, NearToken};
+use near_vault::types::NUM_EPOCHS_TO_UNLOCK;
 use near_workspaces::result::ExecutionFinalResult;
 use near_workspaces::{network::Sandbox, Account, Contract, Worker};
 use serde_json::json;
-use near_vault::types::NUM_EPOCHS_TO_UNLOCK;
-use test_utils::{
-    create_named_test_validator, request_and_accept_liquidity, setup_contracts,
-    setup_sandbox_and_accounts, UnstakeEntry, VaultViewState, VAULT_CALL_GAS, YOCTO_PER_NEAR,
-};
 
-#[path = "test_utils.rs"]
-mod test_utils;
+mod common;
+
+use near_vault::types::YOCTO_PER_NEAR;
 
 const BLOCKS_PER_EPOCH: u64 = 500;
 const MATURITY_PADDING_EPOCHS: u64 = 5;
@@ -479,7 +480,7 @@ async fn request_collateral(
     let request = state
         .liquidity_request
         .expect("Expected liquidity_request to be present");
-    let msg = test_utils::make_apply_counter_offer_msg(&request);
+    let msg = common::make_apply_counter_offer_msg(&request);
     lender
         .call(token.id(), "ft_transfer_call")
         .args_json(json!({
@@ -623,7 +624,8 @@ async fn process_claims_single_validator_partial_liquid_covers_debt_and_repeat_w
         .await?
         .into_result()?;
 
-    assert_repeat_waits_and_completes_after_unlock(&worker, &lender, &vault, 5 * YOCTO_PER_NEAR).await
+    assert_repeat_waits_and_completes_after_unlock(&worker, &lender, &vault, 5 * YOCTO_PER_NEAR)
+        .await
 }
 
 #[tokio::test]
@@ -659,7 +661,8 @@ async fn process_claims_multi_validator_partial_liquid_covers_debt_and_repeat_wa
         state.unstake_entries
     );
 
-    assert_repeat_waits_and_completes_after_unlock(&worker, &lender, &vault, 5 * YOCTO_PER_NEAR).await
+    assert_repeat_waits_and_completes_after_unlock(&worker, &lender, &vault, 5 * YOCTO_PER_NEAR)
+        .await
 }
 
 #[tokio::test]

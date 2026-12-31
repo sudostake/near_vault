@@ -1,28 +1,20 @@
 #![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 
-mod accept_counter_offer;
-mod cancel_counter_offer;
-mod cancel_liquidity_request;
-mod claim_unstaked;
-mod claim_vault;
 mod contract;
-mod delegate;
 mod ext;
 mod ft;
 mod internal;
-mod process_claims;
-mod repay_loan;
-mod request_liquidity;
-mod retry_refunds;
-mod takeover;
-mod transfer_ownership;
+mod liquidity;
+mod loan;
+mod ownership;
+mod refunds;
+mod staking;
 pub mod types;
-mod undelegate;
-mod view;
-mod withdraw_balance;
+mod views;
+mod withdraw;
 
 #[cfg(test)]
 mod unit;
 
 #[macro_use]
-mod macros;
+mod events;

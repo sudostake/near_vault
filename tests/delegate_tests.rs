@@ -1,16 +1,17 @@
 #![cfg(feature = "integration-test")]
 
-#[path = "test_utils.rs"]
-mod test_utils;
+mod common;
 
+use near_vault::types::MAX_ACTIVE_VALIDATORS;
+
+use common::{
+    create_named_test_validator, create_test_validator, initialize_test_vault,
+    request_and_accept_liquidity, setup_contracts, setup_sandbox_and_accounts, VaultViewState,
+    VAULT_CALL_GAS,
+};
 use near_sdk::{json_types::U128, NearToken};
 use near_workspaces::{network::Sandbox, Account, Worker};
 use serde_json::json;
-use test_utils::{
-    create_named_test_validator, create_test_validator, initialize_test_vault,
-    request_and_accept_liquidity, setup_contracts, setup_sandbox_and_accounts, VaultViewState,
-    MAX_ACTIVE_VALIDATORS, VAULT_CALL_GAS,
-};
 
 #[tokio::test]
 async fn test_delegate_succeed() -> anyhow::Result<()> {

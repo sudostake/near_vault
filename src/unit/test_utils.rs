@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 use crate::{
     contract::Vault,
     types::{ApplyCounterOfferMessage, LiquidityRequest, RefundEntry, APPLY_COUNTER_OFFER_ACTION},

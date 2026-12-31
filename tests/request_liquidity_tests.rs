@@ -1,14 +1,13 @@
 #![cfg(feature = "integration-test")]
 
 use anyhow::Ok;
-use near_sdk::{json_types::U128, NearToken};
-use serde_json::json;
-use test_utils::{
+use common::{
     create_named_test_validator, create_test_validator, initialize_test_vault, VaultViewState,
     VAULT_CALL_GAS,
 };
-#[path = "test_utils.rs"]
-mod test_utils;
+use near_sdk::{json_types::U128, NearToken};
+use serde_json::json;
+mod common;
 
 // TODO: Add integration coverage for request_liquidity lock contention when staking-pool callbacks
 // can be delayed in the sandbox.
