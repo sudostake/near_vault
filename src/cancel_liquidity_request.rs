@@ -3,6 +3,7 @@
 use crate::contract::Vault;
 use crate::contract::VaultExt;
 use crate::log_event;
+use crate::types::prepaid_gas_for_refunds;
 use near_sdk::near;
 use near_sdk::{assert_one_yocto, env, require};
 
@@ -34,6 +35,12 @@ impl Vault {
         );
 
         self.ensure_processing_idle();
+        let refund_count = self
+            .counter_offers
+            .as_ref()
+            .map(|offers| offers.len())
+            .unwrap_or(0);
+        self.require_prepaid_gas(prepaid_gas_for_refunds(refund_count));
 
         // Refund all counter offers
         self.refund_all_counter_offers(token);

@@ -3,6 +3,7 @@
 use crate::{
     contract::{Vault, VaultExt},
     log_event,
+    types::prepaid_gas_for_refunds,
 };
 use near_sdk::near;
 
@@ -29,6 +30,12 @@ impl Vault {
         );
 
         self.ensure_processing_idle();
+        let loser_count = self
+            .counter_offers
+            .as_ref()
+            .map(|offers| offers.len().saturating_sub(1))
+            .unwrap_or(0);
+        self.require_prepaid_gas(prepaid_gas_for_refunds(loser_count));
 
         require!(
             self.accepted_offer.is_none(),

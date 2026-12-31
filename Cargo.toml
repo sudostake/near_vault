@@ -55,6 +55,9 @@ serde = { version = "1.0.230", features = ["derive"] }
 [features]
 default = []
 integration-test = []
+# Scratch builds only: raises MAX_ACTIVE_VALIDATORS so process_claims can be
+# re-measured past the production ceiling. Never enable this in release WASM.
+gas-measure = []
 
 [profile.release]
 codegen-units = 1

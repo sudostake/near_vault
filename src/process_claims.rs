@@ -16,9 +16,10 @@ use crate::{
     contract::{Vault, VaultExt},
     log_event,
     types::{
-        ProcessingState, GAS_FOR_CALLBACK, GAS_FOR_LENDER_PAYOUT, GAS_FOR_UNSTAKE,
-        GAS_FOR_VIEW_CALL, GAS_FOR_WITHDRAW_ALL, MAX_ACTIVE_VALIDATORS, NANOS_PER_SECOND,
-        NUM_EPOCHS_TO_UNLOCK,
+        gas_for_on_batch_claim_unstaked, gas_for_on_batch_unstake,
+        gas_for_on_total_staked_process_claims, prepaid_gas_for_process_claims_payout,
+        prepaid_gas_for_process_claims_query, prepaid_gas_for_process_claims_withdraw,
+        ProcessingState, GAS_FOR_LENDER_PAYOUT, NANOS_PER_SECOND, NUM_EPOCHS_TO_UNLOCK,
     },
 };
 use near_sdk::near;
@@ -26,76 +27,10 @@ use near_sdk::{
     assert_one_yocto, env, json_types::U128, require, AccountId, Gas, NearToken, Promise,
 };
 
-/// # Gas Budget Overview (`MAX_ACTIVE_VALIDATORS = 2`)
-///
-/// ## Steps
-/// 1. **Step A – Matured withdrawal** (`next_liquidation_step` → `batch_claim_unstaked`)
-///    - External work: `MAX_ACTIVE_VALIDATORS × GAS_FOR_WITHDRAW_ALL = 2 × 35 = 70 Tgas`
-///    - Callback allocation: `GAS_FOR_CALLBACK_ON_BATCH_CLAIM_UNSTAKED = 180 Tgas`
-///    - Peak: `70 + 180 = 250 Tgas`
-/// 2. **Step B – Query total staked** (invoked directly or via `on_batch_claim_unstaked`)
-///    - External work: `MAX_ACTIVE_VALIDATORS × GAS_FOR_VIEW_CALL = 2 × 10 = 20 Tgas`
-///    - Callback allocation: `GAS_FOR_CALLBACK_ON_TOTAL_STAKED_PROCESS_CLAIMS = 140 Tgas`
-///    - Peak: `20 + 140 = 160 Tgas` (covers Steps C & D)
-/// 3. **Step C – Schedule unstake** (`on_total_staked_process_claims` → `batch_unstake`)
-///    - Consumes `GAS_TGAS_BATCH_UNSTAKE = 2 × GAS_FOR_UNSTAKE = 60 Tgas` from Step B’s callback budget
-/// 4. **Step D – Complete unstake & attempt payout** (`on_batch_unstake`)
-///    - Consumes `GAS_TGAS_ON_BATCH_UNSTAKE = GAS_FOR_CALLBACK + GAS_FOR_LENDER_PAYOUT = 20 + 40 = 60 Tgas`
-///      (already budgeted in Step B)
-/// 5. **Step P – Direct payout** (driver-issued transfer)
-///    - Allocation: `GAS_FOR_LENDER_PAYOUT = 40 Tgas` (invoked from the driver or indirectly via Step D)
-///
-/// ## Driver Scenarios
-/// - **Case 1 – zero liquid balance, no matured unstake**
-///   1. Step B executes (160 Tgas).
-///   2. Steps C & D run within the Step B callback (no extra gas beyond the 140 Tgas allocation).
-///   - Peak: **160 Tgas**.
-/// - **Case 2 – no matured/maturing balance, liquid NEAR < remaining debt**
-///   1. Step B executes (`20 + 140 = 160 Tgas`).
-///   2. Steps C & D consume the callback budget; Step P fires afterwards (40 Tgas) in its own promise.
-///   - Peak: **160 Tgas**.
-/// - **Case 3 – zero liquid balance, enough maturing unstake**
-///   1. Driver waits (`wait_for_unstake_progress`); no external calls.
-///   - Peak: **≈0 Tgas**.
-/// - **Case 4 – zero liquid balance, matured unstake available, liquid NEAR after claims < remaining debt**
-///   1. Step A executes (`70 + 180 = 250 Tgas`).
-///   2. Second hop follows Case 2 (160 Tgas).
-///   - Peaks: **250 Tgas** then **160 Tgas**.
-/// - **Case 5 – liquid balance already covers remaining debt**
-///   1. Driver calls Step P immediately (40 Tgas).
-///   - Peak: **40 Tgas**.
-/// - **Case 6 – matured unstake covers remaining debt in one cycle**
-///   1. Step A executes (`70 + 180 = 250 Tgas`).
-///   2. Callback observes full coverage and triggers Step P (40 Tgas) without querying validators.
-///   - Peaks: **250 Tgas** then **40 Tgas**.
-///
-/// Common allocation used by all callbacks for lightweight bookkeeping.
-const GAS_TGAS_CALLBACK_OVERHEAD: u64 = GAS_FOR_CALLBACK.as_tgas();
-/// Gas forwarded when paying the lender via `transfer_to_lender`.
-const GAS_TGAS_LENDER_PAYOUT: u64 = GAS_FOR_LENDER_PAYOUT.as_tgas();
-/// Upper bound for withdrawing matured stake across active validators.
-const GAS_TGAS_WITHDRAW_MATURED: u64 = GAS_FOR_WITHDRAW_ALL.as_tgas() * MAX_ACTIVE_VALIDATORS;
-/// Upper bound for querying each validator's staked balance.
-const GAS_TGAS_VIEW_BALANCE_QUERIES: u64 = GAS_FOR_VIEW_CALL.as_tgas() * MAX_ACTIVE_VALIDATORS;
-/// Upper bound for issuing unstake instructions to every validator.
-const GAS_TGAS_BATCH_UNSTAKE: u64 = GAS_FOR_UNSTAKE.as_tgas() * MAX_ACTIVE_VALIDATORS;
-
-/// Total callback gas reserved for `on_batch_unstake`, including the lender payout (Step D + Step P).
-const GAS_TGAS_ON_BATCH_UNSTAKE: u64 = GAS_TGAS_CALLBACK_OVERHEAD + GAS_TGAS_LENDER_PAYOUT;
-const GAS_FOR_CALLBACK_ON_BATCH_UNSTAKE: Gas = Gas::from_tgas(GAS_TGAS_ON_BATCH_UNSTAKE);
-
-/// Budget for `on_total_staked_process_claims` and everything it triggers (`batch_unstake` + payout).
-const GAS_TGAS_ON_TOTAL_STAKED_PROCESS_CLAIMS: u64 =
-    GAS_TGAS_CALLBACK_OVERHEAD + GAS_TGAS_BATCH_UNSTAKE + GAS_TGAS_ON_BATCH_UNSTAKE;
-const GAS_FOR_CALLBACK_ON_TOTAL_STAKED_PROCESS_CLAIMS: Gas =
-    Gas::from_tgas(GAS_TGAS_ON_TOTAL_STAKED_PROCESS_CLAIMS);
-
-/// Combined allocation for `on_batch_claim_unstaked`, the staking queries, and the downstream payout path.
-const GAS_TGAS_ON_BATCH_CLAIM_UNSTAKED: u64 = GAS_TGAS_CALLBACK_OVERHEAD
-    + GAS_TGAS_VIEW_BALANCE_QUERIES
-    + GAS_TGAS_ON_TOTAL_STAKED_PROCESS_CLAIMS;
-const GAS_FOR_CALLBACK_ON_BATCH_CLAIM_UNSTAKED: Gas =
-    Gas::from_tgas(GAS_TGAS_ON_BATCH_CLAIM_UNSTAKED);
+// Gas reservations are computed from the actual matured / active validator counts
+// on this call. See `crate::types::gas` for the measured bases and the 1.3
+// safety factor. At the production ceiling of two validators the matured
+// withdraw path reserves well under 300 Tgas with ≥30% headroom.
 
 /// Log string used when waiting for already-requested unstake operations to mature.
 const WAITING_REASON_UNSTAKING: &str = "NEAR unstaking";
@@ -134,9 +69,50 @@ impl Vault {
     #[payable]
     pub fn process_claims(&mut self) -> Promise {
         assert_one_yocto();
+        self.require_prepaid_gas(self.required_prepaid_gas_for_process_claims());
         self.ensure_liquidation_ready();
         self.acquire_processing_lock(ProcessingState::ProcessClaims);
         self.next_liquidation_step()
+    }
+
+    /// Prepaid gas for the path `next_liquidation_step` will take with current counts.
+    fn required_prepaid_gas_for_process_claims(&self) -> Gas {
+        let matured_count = self
+            .unstake_entries
+            .iter()
+            .filter(|(_, entry)| {
+                env::epoch_height() >= entry.epoch_height.saturating_add(NUM_EPOCHS_TO_UNLOCK)
+            })
+            .count() as u64;
+        let active = self.active_validators.len();
+        if matured_count > 0 {
+            return prepaid_gas_for_process_claims_withdraw(matured_count, active);
+        }
+
+        let available = self.get_available_balance().as_yoctonear();
+        let remaining = self
+            .liquidity_request
+            .as_ref()
+            .map(|request| {
+                request.collateral.as_yoctonear().saturating_sub(
+                    self.liquidation
+                        .as_ref()
+                        .map(|liquidation| liquidation.liquidated.as_yoctonear())
+                        .unwrap_or(0),
+                )
+            })
+            .unwrap_or(0);
+
+        if available > 0 && available < remaining && active > 0 {
+            return prepaid_gas_for_process_claims_query(active);
+        }
+        if available > 0 {
+            return prepaid_gas_for_process_claims_payout();
+        }
+        if active > 0 {
+            return prepaid_gas_for_process_claims_query(active);
+        }
+        prepaid_gas_for_process_claims_payout()
     }
 
     /// Lazily initialises the liquidation state and logs the transition.
@@ -225,7 +201,10 @@ impl Vault {
 
         let matured = stats.matured_validators.clone();
         let callback = Self::ext(env::current_account_id())
-            .with_static_gas(GAS_FOR_CALLBACK_ON_BATCH_CLAIM_UNSTAKED)
+            .with_static_gas(gas_for_on_batch_claim_unstaked(
+                matured.len() as u64,
+                self.active_validators.len(),
+            ))
             .on_batch_claim_unstaked(matured.clone());
 
         Some(self.batch_claim_unstaked(matured, callback))
@@ -275,8 +254,9 @@ impl Vault {
             return self.wait_for_unstake_progress(WAITING_REASON_NO_STAKE);
         }
         self.batch_query_total_staked(validators, |validator_ids| {
+            let count = validator_ids.len() as u64;
             Self::ext(env::current_account_id())
-                .with_static_gas(GAS_FOR_CALLBACK_ON_TOTAL_STAKED_PROCESS_CLAIMS)
+                .with_static_gas(gas_for_on_total_staked_process_claims(count))
                 .on_total_staked_process_claims(validator_ids)
         })
     }
@@ -420,7 +400,7 @@ impl Vault {
         }
 
         let callback = Self::ext(env::current_account_id())
-            .with_static_gas(GAS_FOR_CALLBACK_ON_BATCH_UNSTAKE)
+            .with_static_gas(gas_for_on_batch_unstake(instructions.len() as u64))
             .on_batch_unstake(instructions.clone());
         self.batch_unstake(instructions, callback)
     }

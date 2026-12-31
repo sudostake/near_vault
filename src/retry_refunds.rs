@@ -7,7 +7,10 @@ use crate::{
     contract::{Vault, VaultExt},
     ext::ext_fungible_token,
     log_event,
-    types::{RefundBatchItem, RefundEntry, GAS_FOR_FT_TRANSFER, REFUND_EXPIRY_EPOCHS},
+    types::{
+        prepaid_gas_for_retry_refunds, RefundBatchItem, RefundEntry, GAS_FOR_CALLBACK,
+        GAS_FOR_FT_TRANSFER, REFUND_EXPIRY_EPOCHS,
+    },
 };
 
 /// Convenient alias for the refund identifier.
@@ -110,6 +113,7 @@ impl Vault {
             !to_retry.is_empty(),
             "No refundable entries found for caller"
         );
+        self.require_prepaid_gas(prepaid_gas_for_retry_refunds(to_retry.len() as u64));
 
         let current_epoch = env::epoch_height();
 
@@ -150,7 +154,11 @@ impl Vault {
         };
 
         promise
-            .then(Self::ext(env::current_account_id()).on_retry_refund_complete(id, entry))
+            .then(
+                Self::ext(env::current_account_id())
+                    .with_static_gas(GAS_FOR_CALLBACK)
+                    .on_retry_refund_complete(id, entry),
+            )
             .detach();
     }
 

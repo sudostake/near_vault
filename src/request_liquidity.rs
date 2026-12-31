@@ -4,7 +4,7 @@ use crate::contract::Vault;
 use crate::contract::VaultExt;
 use crate::log_event;
 use crate::types::ProcessingState;
-use crate::types::GAS_FOR_CALLBACK;
+use crate::types::{gas_for_on_check_total_staked, prepaid_gas_for_request_liquidity};
 use crate::types::{LiquidityRequest, PendingLiquidityRequest, MAX_LOAN_DURATION};
 use near_sdk::json_types::U128;
 use near_sdk::near;
@@ -57,6 +57,8 @@ impl Vault {
             )
         );
 
+        let validators = self.get_ordered_validator_list();
+        self.require_prepaid_gas(prepaid_gas_for_request_liquidity(validators.len() as u64));
         // Lock the vault for **RequestLiquidity** workflow
         self.acquire_processing_lock(ProcessingState::RequestLiquidity);
 
@@ -70,10 +72,10 @@ impl Vault {
         };
 
         // Batch query total staked balance across all active validators
-        let validators = self.get_ordered_validator_list();
         self.batch_query_total_staked(validators, |validator_ids| {
+            let count = validator_ids.len() as u64;
             Self::ext(env::current_account_id())
-                .with_static_gas(GAS_FOR_CALLBACK)
+                .with_static_gas(gas_for_on_check_total_staked(count))
                 .on_check_total_staked(validator_ids, request)
         })
     }

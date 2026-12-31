@@ -1,7 +1,10 @@
 use crate::{
     contract::{Vault, VaultExt},
     log_event,
-    types::{ApplyCounterOfferMessage, APPLY_COUNTER_OFFER_ACTION},
+    types::{
+        prepaid_gas_for_ft_on_transfer, ApplyCounterOfferMessage, APPLY_COUNTER_OFFER_ACTION,
+        MAX_COUNTER_OFFERS,
+    },
 };
 use near_sdk::near;
 use near_sdk::{env, json_types::U128, AccountId, PromiseOrValue};
@@ -16,6 +19,25 @@ impl Vault {
         msg: String,
     ) -> PromiseOrValue<U128> {
         self.ensure_processing_idle();
+
+        let offer_count = self
+            .counter_offers
+            .as_ref()
+            .map(|offers| offers.len())
+            .unwrap_or(0);
+        let parsed_accept = near_sdk::serde_json::from_str::<ApplyCounterOfferMessage>(&msg)
+            .ok()
+            .filter(|parsed| parsed.action == APPLY_COUNTER_OFFER_ACTION);
+        let is_direct_accept = parsed_accept.is_some()
+            && self
+                .liquidity_request
+                .as_ref()
+                .map(|request| request.amount == amount)
+                .unwrap_or(false);
+        let evicts =
+            parsed_accept.is_some() && !is_direct_accept && offer_count >= MAX_COUNTER_OFFERS;
+        let refund_count = if is_direct_accept { offer_count } else { 0 };
+        self.require_prepaid_gas(prepaid_gas_for_ft_on_transfer(refund_count, evicts));
 
         log_event!(
             "ft_on_transfer",
