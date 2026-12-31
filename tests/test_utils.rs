@@ -36,14 +36,11 @@ pub struct LiquidityRequest {
     pub interest: U128,
     pub collateral: NearToken,
     pub duration: u64,
-    pub created_at: u64,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct CounterOffer {
-    pub proposer: AccountId,
     pub amount: U128,
-    pub timestamp: u64,
 }
 
 #[derive(serde::Deserialize, Debug)]

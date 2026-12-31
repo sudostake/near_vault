@@ -70,6 +70,6 @@ impl Vault {
         );
 
         // Kick off refund to return the locked funds to the proposer.
-        let _ = self.refund_counter_offer(token_id, offer);
+        let _ = self.refund_counter_offer(token_id, caller, offer.amount);
     }
 }

@@ -78,7 +78,10 @@ impl Vault {
             (request.token.clone(), request.clone())
         };
 
-        let refunds: Vec<crate::types::CounterOffer> = offers.values().collect();
+        let refunds: Vec<(AccountId, U128)> = offers
+            .iter()
+            .map(|(proposer, offer)| (proposer, offer.amount))
+            .collect();
 
         offers.clear();
 

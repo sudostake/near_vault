@@ -5,7 +5,7 @@ use crate::contract::VaultExt;
 use crate::log_event;
 use crate::types::ProcessingState;
 use crate::types::{gas_for_on_check_total_staked, prepaid_gas_for_request_liquidity};
-use crate::types::{LiquidityRequest, PendingLiquidityRequest, MAX_LOAN_DURATION};
+use crate::types::{LiquidityRequest, MAX_LOAN_DURATION};
 use near_sdk::json_types::U128;
 use near_sdk::near;
 use near_sdk::require;
@@ -63,7 +63,7 @@ impl Vault {
         self.acquire_processing_lock(ProcessingState::RequestLiquidity);
 
         // Prepare the request details to be verified once staking balances return
-        let request = PendingLiquidityRequest {
+        let request = LiquidityRequest {
             token,
             amount,
             interest,
@@ -84,7 +84,7 @@ impl Vault {
     pub fn on_check_total_staked(
         &mut self,
         validator_ids: Vec<AccountId>,
-        pending: PendingLiquidityRequest,
+        pending: LiquidityRequest,
     ) {
         self.log_gas_checkpoint("on_check_total_staked");
 
@@ -133,28 +133,19 @@ impl Vault {
             return;
         }
 
-        // Finalize liquidity request
-        self.liquidity_request = Some(LiquidityRequest {
-            token: pending.token,
-            amount: pending.amount,
-            interest: pending.interest,
-            collateral: pending.collateral,
-            duration: pending.duration,
-            created_at: env::block_timestamp(),
-        });
-
-        // Log liquidity_request_opened event
         log_event!(
             "liquidity_request_opened",
             near_sdk::serde_json::json!({
                 "vault": env::current_account_id(),
-                "token": self.liquidity_request.as_ref().unwrap().token,
+                "token": pending.token,
                 "amount": pending.amount,
                 "interest": pending.interest,
                 "collateral": pending.collateral,
                 "duration": pending.duration
             })
         );
+
+        self.liquidity_request = Some(pending);
 
         // Finally release the lock
         self.release_processing_lock();

@@ -95,7 +95,6 @@ pub fn create_valid_liquidity_request(token: AccountId) -> LiquidityRequest {
         interest: U128(100_000),
         collateral: NearToken::from_near(5),
         duration: 86400,
-        created_at: 0,
     }
 }
 

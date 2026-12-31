@@ -57,9 +57,7 @@ fn test_try_accept_liquidity_request_clears_counter_offers() {
     map.insert(
         &alice(),
         &CounterOffer {
-            proposer: alice(),
             amount: U128(900_000),
-            timestamp: 42,
         },
     );
     contract.counter_offers = Some(map);
@@ -91,9 +89,7 @@ fn test_try_accept_liquidity_request_clears_underlying_storage() {
     map.insert(
         &alice(),
         &CounterOffer {
-            proposer: alice(),
             amount: U128(900_000),
-            timestamp: 42,
         },
     );
     contract.counter_offers = Some(map);

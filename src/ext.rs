@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 use near_sdk::{ext_contract, json_types::U128, AccountId, NearToken, Promise};
 
-use crate::types::{PendingLiquidityRequest, RefundBatchItem, RefundEntry};
+use crate::types::{LiquidityRequest, RefundBatchItem, RefundEntry};
 
 #[ext_contract(ext_self)]
 pub trait VaultExt {
@@ -28,7 +28,7 @@ pub trait VaultExt {
     fn on_check_total_staked(
         &mut self,
         validator_ids: Vec<AccountId>,
-        request: PendingLiquidityRequest,
+        request: LiquidityRequest,
     );
 
     fn on_refund_complete(
@@ -54,8 +54,6 @@ pub trait VaultExt {
     );
 
     fn on_repay_loan(&mut self, #[callback_result] result: Result<(), near_sdk::PromiseError>);
-
-    fn on_accept_counter_offer_mismatch_fail(&mut self);
 
     fn on_batch_claim_unstaked(&mut self, validators: Vec<AccountId>) -> Promise;
 

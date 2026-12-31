@@ -18,7 +18,6 @@ fn test_repay_loan_fails_without_yocto() {
         interest: 100_000.into(),
         collateral: NearToken::from_near(5),
         duration: 86400,
-        created_at: 1234567890,
     });
     vault.accepted_offer = Some(AcceptedOffer {
         lender: "lender.testnet".parse().unwrap(),
@@ -48,7 +47,6 @@ fn test_repay_loan_fails_if_not_owner() {
         interest: 100_000.into(),
         collateral: NearToken::from_near(5),
         duration: 86400,
-        created_at: 1234567890,
     });
     vault.accepted_offer = Some(AcceptedOffer {
         lender: "lender.testnet".parse().unwrap(),
@@ -96,7 +94,6 @@ fn test_repay_loan_fails_if_accepted_offer_is_none() {
         interest: 100_000.into(),
         collateral: NearToken::from_near(5),
         duration: 86400,
-        created_at: 1234567890,
     });
 
     // Should panic due to missing accepted_offer
@@ -122,7 +119,6 @@ fn test_repay_loan_fails_if_liquidation_is_active() {
         interest: 100_000.into(),
         collateral: NearToken::from_near(5),
         duration: 86400,
-        created_at: 1234567890,
     });
     vault.accepted_offer = Some(AcceptedOffer {
         lender: "lender.testnet".parse().unwrap(),
@@ -155,7 +151,6 @@ fn test_repay_loan_fails_when_total_due_overflows() {
         interest: U128(1),
         collateral: NearToken::from_near(5),
         duration: 1,
-        created_at: 1234567890,
     });
     vault.accepted_offer = Some(AcceptedOffer {
         lender: "lender.testnet".parse().unwrap(),
@@ -183,7 +178,6 @@ fn test_repay_loan_sets_processing_lock() {
         interest: 100_000.into(),
         collateral: NearToken::from_near(5),
         duration: 86400,
-        created_at: 1234567890,
     });
     vault.accepted_offer = Some(AcceptedOffer {
         lender: "lender.testnet".parse().unwrap(),
@@ -220,7 +214,6 @@ fn test_on_repay_loan_success_clears_state() {
         interest: 100_000.into(),
         collateral: NearToken::from_near(5),
         duration: 86400,
-        created_at: now,
     });
     vault.accepted_offer = Some(AcceptedOffer {
         lender: "lender.testnet".parse().unwrap(),
@@ -265,7 +258,6 @@ fn test_on_repay_loan_failure_preserves_loan_state() {
         interest: 100_000.into(),
         collateral: NearToken::from_near(5),
         duration: 86400,
-        created_at: now,
     });
 
     vault.accepted_offer = Some(AcceptedOffer {
@@ -319,7 +311,6 @@ fn test_repay_loan_clears_stale_lock_and_proceeds() {
         interest: 100_000.into(),
         collateral: NearToken::from_near(5),
         duration: 86400,
-        created_at: now,
     });
 
     vault.accepted_offer = Some(AcceptedOffer {

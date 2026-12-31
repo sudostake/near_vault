@@ -21,7 +21,6 @@ fn test_adds_first_offer_successfully() {
         interest: U128(100_000),
         collateral: NearToken::from_near(5),
         duration: 86400,
-        created_at: 0,
     };
     vault.liquidity_request = Some(request.clone());
 
@@ -67,7 +66,6 @@ fn test_rejects_duplicate_proposer() {
         interest: U128(100_000),
         collateral: NearToken::from_near(5),
         duration: 86400,
-        created_at: 0,
     };
     vault.liquidity_request = Some(request.clone());
 
@@ -112,7 +110,6 @@ fn test_rejects_if_gte_requested_amount() {
         interest: U128(100_000),
         collateral: NearToken::from_near(5),
         duration: 86400,
-        created_at: 0,
     };
     vault.liquidity_request = Some(request.clone());
 
@@ -148,7 +145,6 @@ fn test_rejects_if_lte_best_offer() {
         interest: U128(100_000),
         collateral: NearToken::from_near(5),
         duration: 86400,
-        created_at: 0,
     };
     vault.liquidity_request = Some(request.clone());
 
@@ -195,7 +191,6 @@ fn test_rejects_if_message_fields_mismatch() {
         interest: U128(100_000),
         collateral: NearToken::from_near(5),
         duration: 86400,
-        created_at: 0,
     };
     vault.liquidity_request = Some(request.clone());
 
@@ -232,7 +227,6 @@ fn test_eviction_happens_when_over_max_offers() {
         interest: U128(100_000),
         collateral: NearToken::from_near(5),
         duration: 86400,
-        created_at: 0,
     };
     vault.liquidity_request = Some(request.clone());
 
@@ -314,7 +308,6 @@ fn test_rejects_if_token_does_not_match() {
         interest: U128(100_000),
         collateral: NearToken::from_near(5),
         duration: 86400,
-        created_at: 0,
     };
     vault.liquidity_request = Some(request.clone());
 

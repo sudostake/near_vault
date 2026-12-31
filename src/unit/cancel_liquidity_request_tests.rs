@@ -40,12 +40,10 @@ fn vault_with_counter_offers(
     let mut counter_map = UnorderedMap::new(StorageKey::CounterOffers);
     let mut expected_refunds = Vec::new();
 
-    for (idx, (account, amount)) in offers.into_iter().enumerate() {
+    for (account, amount) in offers {
         let offer_amount = U128(amount);
         let offer = CounterOffer {
-            proposer: account.clone(),
             amount: offer_amount,
-            timestamp: idx as u64,
         };
         counter_map.insert(&account, &offer);
         expected_refunds.push(RefundEntry {

@@ -109,7 +109,6 @@ fn test_undelegate_fails_if_liquidity_request_open() {
         interest: U128(100_000),
         collateral: NearToken::from_near(5),
         duration: 86400,
-        created_at: 0,
     });
 
     // Attempt to undelegate — should panic

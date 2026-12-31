@@ -20,29 +20,11 @@ pub struct UnstakeEntry {
     pub epoch_height: EpochHeight,
 }
 
-/// Liquidity request under construction — not yet validated or accepted.
-#[derive(BorshDeserialize, BorshSerialize, Serialize, Deserialize, Clone)]
-#[cfg_attr(near_abi, derive(borsh::BorshSchema))]
-#[cfg_attr(not(target_arch = "wasm32"), derive(JsonSchema))]
-#[serde(crate = "near_sdk::serde")]
-pub struct PendingLiquidityRequest {
-    #[cfg_attr(not(target_arch = "wasm32"), schemars(with = "String"))]
-    /// Token contract expected from the lender.
-    pub token: AccountId,
-    #[cfg_attr(not(target_arch = "wasm32"), schemars(with = "String"))]
-    /// Principal amount requested (token units).
-    pub amount: U128,
-    #[cfg_attr(not(target_arch = "wasm32"), schemars(with = "String"))]
-    /// Interest the borrower agrees to pay.
-    pub interest: U128,
-    #[cfg_attr(not(target_arch = "wasm32"), schemars(with = "String"))]
-    /// NEAR collateral locked for the loan.
-    pub collateral: NearToken,
-    /// Requested loan duration in seconds.
-    pub duration: u64,
-}
-
-/// A finalized liquidity request created by the vault owner.
+/// A liquidity request created by the vault owner.
+///
+/// The same shape is carried through the `request_liquidity` callback while the
+/// vault is still checking staked balances. Loan expiry is derived from
+/// `AcceptedOffer.accepted_at`, so the request itself does not store a timestamp.
 #[derive(BorshDeserialize, BorshSerialize, Serialize, Deserialize, Clone)]
 #[cfg_attr(near_abi, derive(borsh::BorshSchema))]
 #[cfg_attr(not(target_arch = "wasm32"), derive(JsonSchema))]
@@ -62,8 +44,6 @@ pub struct LiquidityRequest {
     pub collateral: NearToken,
     /// Loan duration in seconds.
     pub duration: u64,
-    /// Timestamp (ns) when the request was created.
-    pub created_at: u64,
 }
 
 /// Matched offer from a lender, recorded after acceptance.
@@ -80,19 +60,16 @@ pub struct AcceptedOffer {
 }
 
 /// A counter offer submitted by a lender with proposed terms.
+///
+/// The proposer is the `counter_offers` map key, so it is not stored again here.
 #[derive(BorshDeserialize, BorshSerialize, Serialize, Deserialize, Clone)]
 #[cfg_attr(near_abi, derive(borsh::BorshSchema))]
 #[cfg_attr(not(target_arch = "wasm32"), derive(JsonSchema))]
 #[serde(crate = "near_sdk::serde")]
 pub struct CounterOffer {
     #[cfg_attr(not(target_arch = "wasm32"), schemars(with = "String"))]
-    /// Lender proposing the counter offer.
-    pub proposer: AccountId,
-    #[cfg_attr(not(target_arch = "wasm32"), schemars(with = "String"))]
     /// Amount offered by the lender.
     pub amount: U128,
-    /// Block timestamp when the offer was submitted.
-    pub timestamp: u64,
 }
 
 /// Tracks the cumulative amount liquidated in NEAR to fulfill a lender's claim.

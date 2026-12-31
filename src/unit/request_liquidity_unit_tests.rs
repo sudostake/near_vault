@@ -186,7 +186,6 @@ fn test_request_liquidity_fails_if_liquidity_request_exists() {
         interest: U128(100_000),
         collateral: NearToken::from_near(5),
         duration: 60 * 60 * 24,
-        created_at: 0,
     });
 
     // Should panic due to existing liquidity request
@@ -258,9 +257,7 @@ fn test_request_liquidity_fails_if_counter_offers_exists() {
     offers.insert(
         &"lender.near".parse().unwrap(),
         &CounterOffer {
-            proposer: "lender.near".parse().unwrap(),
             amount: U128(900_000),
-            timestamp: 0,
         },
     );
     vault.counter_offers = Some(offers);

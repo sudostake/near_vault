@@ -103,9 +103,7 @@ mod tests {
         offers.insert(
             &alice(),
             &CounterOffer {
-                proposer: alice(),
                 amount: U128(500_000),
-                timestamp: 123,
             },
         );
         vault.counter_offers = Some(offers);

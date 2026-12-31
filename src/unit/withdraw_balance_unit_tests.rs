@@ -246,7 +246,6 @@ fn test_disallow_withdraw_requested_token_when_counter_offers_pending() {
         interest: U128(100_000),
         collateral: NearToken::from_near(5),
         duration: 86400,
-        created_at: 0,
     });
 
     // Panic when we try to withdraw request.token type
@@ -270,7 +269,6 @@ fn test_disallow_withdraw_near_during_liquidation() {
         interest: U128(100_000),
         collateral: NearToken::from_near(5),
         duration: 86400,
-        created_at: 0,
     });
 
     // Add a valid accepted offer
@@ -304,7 +302,6 @@ fn test_allow_near_after_offer_accepted_before_liquidation() {
         interest: U128(100_000),
         collateral: NearToken::from_near(5),
         duration: 86400,
-        created_at: 0,
     });
 
     // Add a valid accepted offer
@@ -334,7 +331,6 @@ fn test_allow_nep141_during_liquidation() {
         interest: U128(100_000),
         collateral: NearToken::from_near(5),
         duration: 86400,
-        created_at: 0,
     });
 
     // Add a valid accepted offer

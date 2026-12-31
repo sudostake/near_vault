@@ -99,13 +99,11 @@ impl Vault {
         offers_map.insert(
             &proposer,
             &CounterOffer {
-                proposer: proposer.clone(),
                 amount: offered_amount,
-                timestamp: env::block_timestamp(),
             },
         );
 
-        let mut evicted_offer: Option<CounterOffer> = None;
+        let mut evicted_offer: Option<(AccountId, CounterOffer)> = None;
 
         // Log counter_offer_created event
         log_event!(
@@ -146,7 +144,7 @@ impl Vault {
                     })
                 );
 
-                evicted_offer = Some(lowest_offer);
+                evicted_offer = Some((lowest_key, lowest_offer));
             }
         }
 
@@ -158,8 +156,8 @@ impl Vault {
             self.counter_offers = Some(offers_map);
         }
 
-        if let Some(lowest_offer) = evicted_offer {
-            let _ = self.refund_counter_offer(token_contract, lowest_offer);
+        if let Some((lowest_key, lowest_offer)) = evicted_offer {
+            let _ = self.refund_counter_offer(token_contract, lowest_key, lowest_offer.amount);
         }
 
         Ok(())

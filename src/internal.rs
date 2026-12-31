@@ -2,9 +2,9 @@ use crate::contract::Vault;
 use crate::ext::{ext_fungible_token, ext_self, ext_staking_pool};
 use crate::log_event;
 use crate::types::{
-    gas_for_batch_refund_callback, CounterOffer, ProcessingState, RefundBatchItem, RefundEntry,
-    UnstakeEntry, GAS_FOR_CALLBACK, GAS_FOR_FT_TRANSFER, GAS_FOR_VIEW_CALL, GAS_FOR_WITHDRAW_ALL,
-    LOCK_TIMEOUT, STORAGE_BUFFER,
+    gas_for_batch_refund_callback, ProcessingState, RefundBatchItem, RefundEntry, UnstakeEntry,
+    GAS_FOR_CALLBACK, GAS_FOR_FT_TRANSFER, GAS_FOR_VIEW_CALL, GAS_FOR_WITHDRAW_ALL, LOCK_TIMEOUT,
+    STORAGE_BUFFER,
 };
 use near_sdk::json_types::U128;
 use near_sdk::{env, require, AccountId, EpochHeight, Gas, NearToken, Promise, PromiseError};
@@ -72,7 +72,10 @@ impl Vault {
     /// for each proposer using the provided token contract.
     pub(crate) fn refund_all_counter_offers(&mut self, token: AccountId) {
         if let Some(mut counter_offers) = self.counter_offers.take() {
-            let pending_refunds: Vec<CounterOffer> = counter_offers.values().collect();
+            let pending_refunds: Vec<(AccountId, U128)> = counter_offers
+                .iter()
+                .map(|(proposer, offer)| (proposer, offer.amount))
+                .collect();
 
             // Explicitly clear storage so stale offers do not linger between requests.
             counter_offers.clear();
@@ -84,57 +87,48 @@ impl Vault {
     pub(crate) fn schedule_counter_offer_refunds(
         &mut self,
         token: AccountId,
-        offers: Vec<CounterOffer>,
+        offers: Vec<(AccountId, U128)>,
     ) {
         if offers.is_empty() {
             return;
         }
 
         if offers.len() == 1 {
-            let offer = offers.into_iter().next().expect("len checked above");
-            let _ = self.refund_counter_offer(token, offer);
+            let (proposer, amount) = offers.into_iter().next().expect("len checked above");
+            let _ = self.refund_counter_offer(token, proposer, amount);
             return;
         }
 
         let mut iter = offers.into_iter();
-        let first_offer = iter.next().expect("len checked above");
+        let (first_proposer, first_amount) = iter.next().expect("len checked above");
         let mut refund_metadata: Vec<RefundBatchItem> = Vec::with_capacity(1 + iter.len());
 
         let first_refund_id = self.add_refund_entry(
             Some(token.clone()),
-            first_offer.proposer.clone(),
-            first_offer.amount,
+            first_proposer.clone(),
+            first_amount,
             None,
             None,
         );
 
-        refund_metadata.push((
-            first_refund_id,
-            first_offer.proposer.clone(),
-            first_offer.amount,
-        ));
+        refund_metadata.push((first_refund_id, first_proposer.clone(), first_amount));
 
         let mut batch = ext_fungible_token::ext(token.clone())
             .with_attached_deposit(NearToken::from_yoctonear(1))
             .with_static_gas(GAS_FOR_FT_TRANSFER)
-            .ft_transfer(first_offer.proposer.clone(), first_offer.amount, None);
+            .ft_transfer(first_proposer, first_amount, None);
 
-        for offer in iter {
-            let refund_id = self.add_refund_entry(
-                Some(token.clone()),
-                offer.proposer.clone(),
-                offer.amount,
-                None,
-                None,
-            );
+        for (proposer, amount) in iter {
+            let refund_id =
+                self.add_refund_entry(Some(token.clone()), proposer.clone(), amount, None, None);
 
-            refund_metadata.push((refund_id, offer.proposer.clone(), offer.amount));
+            refund_metadata.push((refund_id, proposer.clone(), amount));
 
             batch = batch.and(
                 ext_fungible_token::ext(token.clone())
                     .with_attached_deposit(NearToken::from_yoctonear(1))
                     .with_static_gas(GAS_FOR_FT_TRANSFER)
-                    .ft_transfer(offer.proposer.clone(), offer.amount, None),
+                    .ft_transfer(proposer, amount, None),
             );
         }
 
@@ -151,12 +145,13 @@ impl Vault {
     pub(crate) fn refund_counter_offer(
         &mut self,
         token_address: AccountId,
-        offer: CounterOffer,
+        proposer: AccountId,
+        amount: U128,
     ) -> Promise {
         let refund_id = self.add_refund_entry(
             Some(token_address.clone()),
-            offer.proposer.clone(),
-            offer.amount,
+            proposer.clone(),
+            amount,
             None,
             None,
         );
@@ -164,16 +159,11 @@ impl Vault {
         ext_fungible_token::ext(token_address.clone())
             .with_attached_deposit(NearToken::from_yoctonear(1))
             .with_static_gas(GAS_FOR_FT_TRANSFER)
-            .ft_transfer(offer.proposer.clone(), offer.amount, None)
+            .ft_transfer(proposer.clone(), amount, None)
             .then(
                 ext_self::ext(env::current_account_id())
                     .with_static_gas(GAS_FOR_CALLBACK)
-                    .on_refund_complete(
-                        refund_id,
-                        offer.proposer.clone(),
-                        offer.amount,
-                        token_address,
-                    ),
+                    .on_refund_complete(refund_id, proposer, amount, token_address),
             )
     }
 
