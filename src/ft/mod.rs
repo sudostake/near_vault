@@ -1,3 +1,5 @@
-pub mod receiver;
-pub mod try_accept_liquidity_request;
-pub mod try_add_counter_offer;
+//! NEP-141 receiver and the accept / counter-offer handlers it dispatches to.
+
+mod accept_request;
+mod add_counter_offer;
+mod receiver;

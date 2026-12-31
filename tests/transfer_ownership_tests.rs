@@ -1,12 +1,11 @@
 #![cfg(feature = "integration-test")]
 
-#[path = "test_utils.rs"]
-mod test_utils;
+mod common;
 
+use common::initialize_test_vault;
 use near_sdk::{Gas, NearToken};
 use near_workspaces::Contract;
 use serde_json::json;
-use test_utils::initialize_test_vault;
 
 #[tokio::test]
 async fn test_transfer_ownership_success() -> anyhow::Result<()> {
@@ -39,7 +38,7 @@ async fn test_transfer_ownership_success() -> anyhow::Result<()> {
     );
 
     // Verify updated vault state
-    let state: test_utils::VaultViewState = vault
+    let state: common::VaultViewState = vault
         .view("get_vault_state")
         .args_json(json!({}))
         .await?

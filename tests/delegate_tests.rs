@@ -1,16 +1,17 @@
 #![cfg(feature = "integration-test")]
 
-#[path = "test_utils.rs"]
-mod test_utils;
+mod common;
 
-use near_sdk::{json_types::U128, Gas, NearToken};
-use near_workspaces::{network::Sandbox, Account, Worker};
-use serde_json::json;
-use test_utils::{
+use near_vault::types::MAX_ACTIVE_VALIDATORS;
+
+use common::{
     create_named_test_validator, create_test_validator, initialize_test_vault,
     request_and_accept_liquidity, setup_contracts, setup_sandbox_and_accounts, VaultViewState,
-    MAX_ACTIVE_VALIDATORS, VAULT_CALL_GAS,
+    VAULT_CALL_GAS,
 };
+use near_sdk::{json_types::U128, NearToken};
+use near_workspaces::{network::Sandbox, Account, Worker};
+use serde_json::json;
 
 #[tokio::test]
 async fn test_delegate_succeed() -> anyhow::Result<()> {
@@ -32,7 +33,7 @@ async fn test_delegate_succeed() -> anyhow::Result<()> {
             "amount": NearToken::from_near(1)
         }))
         .deposit(NearToken::from_yoctonear(1))
-        .gas(Gas::from_tgas(300))
+        .gas(VAULT_CALL_GAS)
         .transact()
         .await?
         .into_result()?;
@@ -77,7 +78,7 @@ async fn test_delegate_fails_without_yocto() -> anyhow::Result<()> {
             "validator": validator.id(),
             "amount": NearToken::from_near(1)
         }))
-        .gas(Gas::from_tgas(300))
+        .gas(VAULT_CALL_GAS)
         .transact()
         .await?;
 
@@ -114,7 +115,7 @@ async fn test_delegate_fails_if_not_owner() -> anyhow::Result<()> {
             "amount": NearToken::from_near(1)
         }))
         .deposit(NearToken::from_yoctonear(1))
-        .gas(Gas::from_tgas(300))
+        .gas(VAULT_CALL_GAS)
         .transact()
         .await?;
 
@@ -148,7 +149,7 @@ async fn test_delegate_fails_if_amount_zero() -> anyhow::Result<()> {
             "amount": NearToken::from_yoctonear(0)
         }))
         .deposit(NearToken::from_yoctonear(1))
-        .gas(Gas::from_tgas(300))
+        .gas(VAULT_CALL_GAS)
         .transact()
         .await?;
 
@@ -186,7 +187,7 @@ async fn test_delegate_fails_if_insufficient_balance() -> anyhow::Result<()> {
             "amount": vault_balance
         }))
         .deposit(NearToken::from_yoctonear(1))
-        .gas(Gas::from_tgas(300))
+        .gas(VAULT_CALL_GAS)
         .transact()
         .await?;
 
@@ -273,7 +274,7 @@ async fn test_delegate_fails_if_liquidation_active() -> anyhow::Result<()> {
             "amount": NearToken::from_near(1)
         }))
         .deposit(NearToken::from_yoctonear(1))
-        .gas(Gas::from_tgas(300))
+        .gas(VAULT_CALL_GAS)
         .transact()
         .await?;
 
@@ -293,7 +294,8 @@ async fn test_delegate_fails_when_max_validators_reached() -> anyhow::Result<()>
     let root = worker.root_account()?;
 
     // Create distinct validators to fill the active set
-    let mut validators = Vec::with_capacity(MAX_ACTIVE_VALIDATORS + 1);
+    let max_validators = MAX_ACTIVE_VALIDATORS as usize;
+    let mut validators = Vec::with_capacity(max_validators + 1);
     for i in 0..=MAX_ACTIVE_VALIDATORS {
         let name = format!("validator-limit-{}", i);
         validators.push(create_named_test_validator(&worker, &root, &name).await?);
@@ -302,7 +304,7 @@ async fn test_delegate_fails_when_max_validators_reached() -> anyhow::Result<()>
     let vault = initialize_test_vault(&root).await?.contract;
 
     // Delegate to each validator up to the limit
-    for validator in validators.iter().take(MAX_ACTIVE_VALIDATORS) {
+    for validator in validators.iter().take(max_validators) {
         root.call(vault.id(), "delegate")
             .args_json(json!({
                 "validator": validator.id(),
@@ -349,7 +351,7 @@ async fn test_delegate_succeeds_for_existing_validator_when_set_full() -> anyhow
         .into_result()?;
 
     // Create validators and fill the active set.
-    let mut validators = Vec::with_capacity(MAX_ACTIVE_VALIDATORS);
+    let mut validators = Vec::with_capacity(MAX_ACTIVE_VALIDATORS as usize);
     for i in 0..MAX_ACTIVE_VALIDATORS {
         let name = format!("reuse-validator-{i}");
         let validator = create_named_test_validator(&worker, &root, &name).await?;

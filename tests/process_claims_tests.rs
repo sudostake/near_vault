@@ -1,17 +1,19 @@
 #![cfg(feature = "integration-test")]
 
 use anyhow::Result;
+use common::{
+    create_named_test_validator, request_and_accept_liquidity, setup_contracts,
+    setup_sandbox_and_accounts, UnstakeEntry, VaultViewState, VAULT_CALL_GAS,
+};
 use near_sdk::{json_types::U128, NearToken};
+use near_vault::types::NUM_EPOCHS_TO_UNLOCK;
 use near_workspaces::result::ExecutionFinalResult;
 use near_workspaces::{network::Sandbox, Account, Contract, Worker};
 use serde_json::json;
-use test_utils::{
-    create_named_test_validator, request_and_accept_liquidity, setup_contracts,
-    setup_sandbox_and_accounts, UnstakeEntry, VaultViewState, VAULT_CALL_GAS, YOCTO_NEAR,
-};
 
-#[path = "test_utils.rs"]
-mod test_utils;
+mod common;
+
+use near_vault::types::YOCTO_PER_NEAR;
 
 const BLOCKS_PER_EPOCH: u64 = 500;
 const MATURITY_PADDING_EPOCHS: u64 = 5;
@@ -222,7 +224,7 @@ async fn process_claims_unstakes_full_shortfall_when_no_liquid_funds() -> Result
     let scheduled = helpers::find_unstake_amount(&state.unstake_entries, &validator_id)
         .expect("Expected unstake entry for validator");
     assert_eq!(
-        scheduled / YOCTO_NEAR,
+        scheduled / YOCTO_PER_NEAR,
         5,
         "Expected approximately 5 NEAR scheduled to unstake"
     );
@@ -278,7 +280,7 @@ async fn process_claims_combines_liquid_payout_with_unstake_when_partial_balance
     let paid = helpers::liquidated_amount(&state);
     assert_eq!(
         paid + scheduled,
-        5 * YOCTO_NEAR,
+        5 * YOCTO_PER_NEAR,
         "Expected liquid payout plus scheduled unstake to equal the 5 NEAR collateral exactly, paid {paid}, scheduled {scheduled}"
     );
 
@@ -324,7 +326,7 @@ async fn process_claims_waits_for_maturing_unstake_when_deficit_already_inflight
     let scheduled = helpers::find_unstake_amount(&state.unstake_entries, &validator_id)
         .expect("Expected maturing unstake entry");
     assert_eq!(
-        scheduled / YOCTO_NEAR,
+        scheduled / YOCTO_PER_NEAR,
         5,
         "Expected existing 5 NEAR unstake entry to remain in place"
     );
@@ -377,7 +379,7 @@ async fn process_claims_claims_matured_then_unstakes_remaining_shortfall() -> Re
     let scheduled = helpers::find_unstake_amount(&state.unstake_entries, &validator_id)
         .expect("Expected new unstake entry for remaining shortfall");
     assert!(
-        (YOCTO_NEAR..=3 * YOCTO_NEAR).contains(&scheduled),
+        (YOCTO_PER_NEAR..=3 * YOCTO_PER_NEAR).contains(&scheduled),
         "Expected remaining unstake between 1 and 3 NEAR, got {} yocto",
         scheduled
     );
@@ -478,7 +480,7 @@ async fn request_collateral(
     let request = state
         .liquidity_request
         .expect("Expected liquidity_request to be present");
-    let msg = test_utils::make_apply_counter_offer_msg(&request);
+    let msg = common::make_apply_counter_offer_msg(&request);
     lender
         .call(token.id(), "ft_transfer_call")
         .args_json(json!({
@@ -521,7 +523,7 @@ async fn assert_repeat_waits_and_completes_after_unlock(
     let epoch_before = before.current_epoch;
     let unlock_epoch = epochs_before
         .iter()
-        .map(|(_, epoch, _)| epoch + 4)
+        .map(|(_, epoch, _)| epoch + NUM_EPOCHS_TO_UNLOCK)
         .min()
         .expect("unstake entry");
     // Advance until the epoch changes, but stop before the unstake unlocks.
@@ -615,14 +617,15 @@ async fn process_claims_single_validator_partial_liquid_covers_debt_and_repeat_w
     let keep = NearToken::from_near(2).as_yoctonear();
     helpers::withdraw_near(&root, &vault, available.saturating_sub(keep)).await?;
     let available = helpers::available_balance(&vault).await?;
-    assert!(available > 0 && available < 5 * YOCTO_NEAR);
+    assert!(available > 0 && available < 5 * YOCTO_PER_NEAR);
 
     helpers::force_offer_expired(&vault).await?;
     helpers::process_claims(&lender, &vault)
         .await?
         .into_result()?;
 
-    assert_repeat_waits_and_completes_after_unlock(&worker, &lender, &vault, 5 * YOCTO_NEAR).await
+    assert_repeat_waits_and_completes_after_unlock(&worker, &lender, &vault, 5 * YOCTO_PER_NEAR)
+        .await
 }
 
 #[tokio::test]
@@ -643,7 +646,7 @@ async fn process_claims_multi_validator_partial_liquid_covers_debt_and_repeat_wa
     let keep = NearToken::from_near(1).as_yoctonear();
     helpers::withdraw_near(&root, &vault, available.saturating_sub(keep)).await?;
     let available = helpers::available_balance(&vault).await?;
-    assert!(available > 0 && available < 5 * YOCTO_NEAR);
+    assert!(available > 0 && available < 5 * YOCTO_PER_NEAR);
 
     helpers::force_offer_expired(&vault).await?;
     helpers::process_claims(&lender, &vault)
@@ -658,7 +661,8 @@ async fn process_claims_multi_validator_partial_liquid_covers_debt_and_repeat_wa
         state.unstake_entries
     );
 
-    assert_repeat_waits_and_completes_after_unlock(&worker, &lender, &vault, 5 * YOCTO_NEAR).await
+    assert_repeat_waits_and_completes_after_unlock(&worker, &lender, &vault, 5 * YOCTO_PER_NEAR)
+        .await
 }
 
 #[tokio::test]
@@ -696,7 +700,7 @@ async fn process_claims_multi_validator_with_no_liquid_balance_unstakes_collater
     let paid = helpers::liquidated_amount(&state);
     assert_eq!(
         paid + maturing_total(&state),
-        5 * YOCTO_NEAR,
+        5 * YOCTO_PER_NEAR,
         "With no liquid balance, scheduled unstake should equal collateral; paid {paid}, maturing {}",
         maturing_total(&state)
     );

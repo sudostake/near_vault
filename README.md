@@ -20,10 +20,33 @@ new(owner: AccountId, index: u64, global_contract_id: GlobalContractId)
 
 `GlobalContractId` has been unconditionally available since near-sdk 5.25. The `global-contracts` feature is a no-op and is not enabled.
 
+## Layout
+
+```text
+src/
+  lib.rs                 crate root and module declarations
+  contract.rs            Vault state, initialization, and the stored code hash
+  events.rs              EVENT_JSON logging macro
+  ext.rs                 cross-contract interfaces
+  views.rs               read-only methods
+  withdraw.rs            NEAR and NEP-141 withdrawals
+  refunds.rs             refund callbacks and retry_refunds
+  types/                 constants, gas reservations, messages, and structs
+  internal/              balance, lock, refund, staking, and callback helpers
+  staking/               delegate, undelegate, claim_unstaked
+  liquidity/             request, cancel, accept, and cancel counter-offer
+  ft/                    ft_on_transfer and its accept / counter-offer handlers
+  loan/                  repay_loan and process_claims
+  ownership/             transfer_ownership, takeover listing, claim_vault
+  unit/                  unit tests grouped to match the modules above
+```
+
+Protocol constants live only in `src/types/constants.rs`. Gas reservations live in `src/types/gas.rs` and read those maxima instead of repeating `2` or `7`.
+
 ## What a vault does
 
 - Ownership transfer (`transfer_ownership`)
-- Native validator staking, undelegation, and withdrawal, with at most two active validators (`delegate`, `undelegate`, `claim_unstaked`). Spendable balance keeps a 2 NEAR reserve above storage staking so liquidation receipts can still prepay gas after a full withdrawal.
+- Native validator staking, undelegation, and withdrawal, with at most `MAX_ACTIVE_VALIDATORS` active validators (`delegate`, `undelegate`, `claim_unstaked`). Spendable balance keeps a `STORAGE_BUFFER` reserve above storage staking so liquidation receipts can still prepay gas after a full withdrawal.
 - One open P2P liquidity request at a time (`request_liquidity`, `cancel_liquidity_request`)
 - Loan funding and counter-offers through NEP-141 `ft_transfer_call` (`ft_on_transfer`)
 - Owner acceptance of a counter-offer (`accept_counter_offer`) and lender cancellation (`cancel_counter_offer`)
@@ -75,7 +98,7 @@ sudo bash scripts/set_kernel_params.sh
 cargo test --locked --features integration-test --tests -- --test-threads=1
 ```
 
-`third_party/wasm` holds the pinned staking-pool and fungible-token WASM used by those tests. `tests/res/vault.wasm` is generated and is not committed.
+`third_party/wasm` holds the pinned staking-pool and fungible-token WASM used by those tests. `tests/res/vault.wasm` is generated and is not committed. Shared sandbox helpers live in `tests/common`. Integration tests import `MAX_ACTIVE_VALIDATORS`, `MAX_COUNTER_OFFERS`, and `YOCTO_PER_NEAR` from the contract crate.
 
 ## Deployment
 

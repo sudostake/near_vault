@@ -1,18 +1,17 @@
 #![cfg(feature = "integration-test")]
 
-#[path = "test_utils.rs"]
-mod test_utils;
+mod common;
 
-use crate::test_utils::{
+use crate::common::{
     get_usdc_balance, initialize_test_token, register_account_with_token, transfer_tokens_direct,
     transfer_tokens_to_vault,
 };
-use near_sdk::{json_types::U128, NearToken};
-use serde_json::json;
-use test_utils::{
+use common::{
     initialize_test_vault_on_sub_account, request_and_accept_liquidity, setup_contracts,
     setup_sandbox_and_accounts, withdraw_ft, VaultViewState, VAULT_CALL_GAS,
 };
+use near_sdk::{json_types::U128, NearToken};
+use serde_json::json;
 
 #[tokio::test]
 async fn vault_receives_ft_logs_event() -> anyhow::Result<()> {

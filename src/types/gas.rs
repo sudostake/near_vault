@@ -15,6 +15,7 @@
 //! validator; a live validator may burn more on that path, which is why the
 //! 35 Tgas reservation sits above `ceil(25 * 1.3) = 33`.
 
+use super::constants::{MAX_ACTIVE_VALIDATORS, MAX_COUNTER_OFFERS};
 use near_sdk::Gas;
 
 /// Multiply a measured gas amount by 1.3, rounding up to the next gas unit.
@@ -66,13 +67,15 @@ pub const MEASURED_ACCEPT_COUNTER_OFFER_BURNT_N6: Gas = Gas::from_gas(10_260_000
 /// (`cancel_counter_offer`). `request_liquidity` at N=2 burnt 3.261 Tgas.
 pub const MEASURED_ENTRY_BURNT: Gas = Gas::from_gas(3_500_000_000_000);
 
-/// Prepaid gas reserved on `deposit_and_stake`.
+/// Prepaid gas reserved on every mutating staking-pool call.
 /// Floor 25 Tgas (restake) with margin, covering the sandbox restake caveat.
-pub const GAS_FOR_DEPOSIT_AND_STAKE: Gas = tgas(35);
+pub const GAS_FOR_STAKING_POOL_CALL: Gas = tgas(35);
+/// Prepaid gas reserved on `deposit_and_stake`.
+pub const GAS_FOR_DEPOSIT_AND_STAKE: Gas = GAS_FOR_STAKING_POOL_CALL;
 /// Prepaid gas reserved on `unstake`. Same pool restake floor as deposit.
-pub const GAS_FOR_UNSTAKE: Gas = tgas(35);
+pub const GAS_FOR_UNSTAKE: Gas = GAS_FOR_STAKING_POOL_CALL;
 /// Prepaid gas reserved on `withdraw_all`. Same pool restake floor as deposit.
-pub const GAS_FOR_WITHDRAW_ALL: Gas = tgas(35);
+pub const GAS_FOR_WITHDRAW_ALL: Gas = GAS_FOR_STAKING_POOL_CALL;
 /// Prepaid gas reserved on `get_account_staked_balance`.
 /// `ceil(1.434 * 1.3) = 2` Tgas, raised to 5 Tgas so the callback can read the result.
 pub const GAS_FOR_VIEW_CALL: Gas = tgas(5);
@@ -326,17 +329,20 @@ pub const fn prepaid_gas_for_process_claims_payout() -> Gas {
 }
 
 /// Recommended prepaid gas for web-app callers of each mutating method at the
-/// current maxima (`MAX_ACTIVE_VALIDATORS = 2`, `MAX_COUNTER_OFFERS = 7`).
+/// production maxima.
 pub const RECOMMENDED_PREPAID_DELEGATE: Gas = prepaid_gas_for_delegate();
 pub const RECOMMENDED_PREPAID_UNDELEGATE: Gas = prepaid_gas_for_undelegate();
 pub const RECOMMENDED_PREPAID_CLAIM_UNSTAKED: Gas = prepaid_gas_for_claim_unstaked();
-pub const RECOMMENDED_PREPAID_REQUEST_LIQUIDITY_MAX: Gas = prepaid_gas_for_request_liquidity(2);
+pub const RECOMMENDED_PREPAID_REQUEST_LIQUIDITY_MAX: Gas =
+    prepaid_gas_for_request_liquidity(MAX_ACTIVE_VALIDATORS);
 pub const RECOMMENDED_PREPAID_REPAY_LOAN: Gas = prepaid_gas_for_repay_loan();
 pub const RECOMMENDED_PREPAID_CLAIM_VAULT: Gas = prepaid_gas_for_claim_vault();
 pub const RECOMMENDED_PREPAID_PROCESS_CLAIMS_WITHDRAW_MAX: Gas =
-    prepaid_gas_for_process_claims_withdraw(2, 2);
-pub const RECOMMENDED_PREPAID_ACCEPT_COUNTER_OFFER_MAX: Gas = prepaid_gas_for_refunds(6);
-pub const RECOMMENDED_PREPAID_CANCEL_LIQUIDITY_MAX: Gas = prepaid_gas_for_refunds(7);
+    prepaid_gas_for_process_claims_withdraw(MAX_ACTIVE_VALIDATORS, MAX_ACTIVE_VALIDATORS);
+pub const RECOMMENDED_PREPAID_ACCEPT_COUNTER_OFFER_MAX: Gas =
+    prepaid_gas_for_refunds(MAX_COUNTER_OFFERS.saturating_sub(1));
+pub const RECOMMENDED_PREPAID_CANCEL_LIQUIDITY_MAX: Gas =
+    prepaid_gas_for_refunds(MAX_COUNTER_OFFERS);
 pub const RECOMMENDED_PREPAID_FT_ON_TRANSFER_EVICT: Gas = prepaid_gas_for_ft_on_transfer(0, true);
 
 #[cfg(test)]
@@ -359,7 +365,8 @@ mod tests {
         assert!(GAS_FOR_DEPOSIT_AND_STAKE >= floor_with_margin);
         assert!(GAS_FOR_UNSTAKE >= floor_with_margin);
         assert!(GAS_FOR_WITHDRAW_ALL >= floor_with_margin);
-        assert_eq!(GAS_FOR_DEPOSIT_AND_STAKE.as_tgas(), 35);
+        assert_eq!(GAS_FOR_STAKING_POOL_CALL.as_tgas(), 35);
+        assert_eq!(GAS_FOR_DEPOSIT_AND_STAKE, GAS_FOR_STAKING_POOL_CALL);
     }
 
     #[test]
@@ -367,6 +374,50 @@ mod tests {
         assert!(GAS_FOR_CALLBACK >= with_safety(MEASURED_LEAF_CALLBACK_BURNT));
         assert!(GAS_FOR_VIEW_CALL >= with_safety(MEASURED_VIEW_BURNT));
         assert!(GAS_FOR_FT_TRANSFER >= with_safety(MEASURED_FT_TRANSFER_BURNT));
+        assert!(GAS_FOR_ENTRY_EXECUTION >= with_safety(MEASURED_ENTRY_BURNT));
+        assert!(
+            GAS_FOR_ACCEPT_COUNTER_OFFER_EXECUTION
+                >= with_safety(MEASURED_ACCEPT_COUNTER_OFFER_BURNT_N6)
+        );
+        assert!(
+            gas_for_batch_refund_callback(6)
+                >= with_safety(MEASURED_BATCH_REFUND_CALLBACK_BURNT_N6)
+        );
+    }
+
+    #[test]
+    fn recommended_prepaid_matches_method_reservations() {
+        assert_eq!(RECOMMENDED_PREPAID_DELEGATE, prepaid_gas_for_delegate());
+        assert_eq!(RECOMMENDED_PREPAID_UNDELEGATE, prepaid_gas_for_undelegate());
+        assert_eq!(
+            RECOMMENDED_PREPAID_CLAIM_UNSTAKED,
+            prepaid_gas_for_claim_unstaked()
+        );
+        assert_eq!(
+            RECOMMENDED_PREPAID_REQUEST_LIQUIDITY_MAX,
+            prepaid_gas_for_request_liquidity(MAX_ACTIVE_VALIDATORS)
+        );
+        assert_eq!(RECOMMENDED_PREPAID_REPAY_LOAN, prepaid_gas_for_repay_loan());
+        assert_eq!(
+            RECOMMENDED_PREPAID_CLAIM_VAULT,
+            prepaid_gas_for_claim_vault()
+        );
+        assert_eq!(
+            RECOMMENDED_PREPAID_PROCESS_CLAIMS_WITHDRAW_MAX,
+            prepaid_gas_for_process_claims_withdraw(MAX_ACTIVE_VALIDATORS, MAX_ACTIVE_VALIDATORS)
+        );
+        assert_eq!(
+            RECOMMENDED_PREPAID_ACCEPT_COUNTER_OFFER_MAX,
+            prepaid_gas_for_refunds(MAX_COUNTER_OFFERS.saturating_sub(1))
+        );
+        assert_eq!(
+            RECOMMENDED_PREPAID_CANCEL_LIQUIDITY_MAX,
+            prepaid_gas_for_refunds(MAX_COUNTER_OFFERS)
+        );
+        assert_eq!(
+            RECOMMENDED_PREPAID_FT_ON_TRANSFER_EVICT,
+            prepaid_gas_for_ft_on_transfer(0, true)
+        );
     }
 
     #[test]
@@ -386,20 +437,25 @@ mod tests {
 
     #[test]
     fn process_claims_withdraw_fits_in_300_tgas_at_n2_with_headroom() {
-        let reserved = prepaid_gas_for_process_claims_withdraw(2, 2);
+        let reserved =
+            prepaid_gas_for_process_claims_withdraw(MAX_ACTIVE_VALIDATORS, MAX_ACTIVE_VALIDATORS);
         assert!(reserved.as_tgas() <= 300);
         // 30% headroom: reserved * 1.3 <= 300 ⇒ reserved <= 230
         assert!(
             reserved.as_tgas() <= 230,
-            "N=2 withdraw path reserved {} Tgas, need ≥30% headroom under 300",
+            "N={} withdraw path reserved {} Tgas, need ≥30% headroom under 300",
+            MAX_ACTIVE_VALIDATORS,
             reserved.as_tgas()
         );
     }
 
     #[test]
     fn refund_prepaid_grows_with_offer_count() {
-        assert!(prepaid_gas_for_refunds(7) > prepaid_gas_for_refunds(2));
-        assert!(prepaid_gas_for_refunds(6).as_tgas() < 300);
+        assert!(
+            prepaid_gas_for_refunds(MAX_COUNTER_OFFERS)
+                > prepaid_gas_for_refunds(MAX_ACTIVE_VALIDATORS)
+        );
+        assert!(prepaid_gas_for_refunds(MAX_COUNTER_OFFERS.saturating_sub(1)).as_tgas() < 300);
     }
 
     #[test]

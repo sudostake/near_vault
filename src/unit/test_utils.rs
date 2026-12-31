@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 use crate::{
     contract::Vault,
     types::{ApplyCounterOfferMessage, LiquidityRequest, RefundEntry, APPLY_COUNTER_OFFER_ACTION},
@@ -10,7 +9,7 @@ use near_sdk::{
     AccountId, CryptoHash, GlobalContractId, NearToken,
 };
 
-pub const YOCTO_NEAR: u128 = 10u128.pow(24);
+pub use crate::types::YOCTO_PER_NEAR;
 
 pub fn alice() -> AccountId {
     "alice.near".parse().unwrap()
@@ -95,7 +94,6 @@ pub fn create_valid_liquidity_request(token: AccountId) -> LiquidityRequest {
         interest: U128(100_000),
         collateral: NearToken::from_near(5),
         duration: 86400,
-        created_at: 0,
     }
 }
 

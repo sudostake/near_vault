@@ -1,15 +1,14 @@
 #![cfg(feature = "integration-test")]
 
 use anyhow::Ok;
-use near_sdk::{json_types::U128, NearToken};
-use serde_json::json;
-use test_utils::{
+use common::{
     create_test_validator, get_usdc_balance, initialize_test_token, initialize_test_vault,
     make_apply_counter_offer_msg, register_account_with_token, VaultViewState, VAULT_CALL_GAS,
 };
+use near_sdk::{json_types::U128, NearToken};
+use serde_json::json;
 
-#[path = "test_utils.rs"]
-mod test_utils;
+mod common;
 
 #[tokio::test]
 async fn test_repay_loan_flow_successfully_clears_loan() -> anyhow::Result<()> {

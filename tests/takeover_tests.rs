@@ -2,15 +2,14 @@
 
 use near_sdk::NearToken;
 
-#[path = "test_utils.rs"]
-mod test_utils;
+mod common;
 
-use test_utils::{setup_sandbox_and_accounts, VaultViewState};
+use common::{setup_sandbox_and_accounts, VaultViewState};
 
 #[tokio::test]
 async fn test_list_and_cancel_takeover_toggles_state() -> anyhow::Result<()> {
     let (_, root, _) = setup_sandbox_and_accounts().await?;
-    let vault = test_utils::initialize_test_vault_on_sub_account(&root)
+    let vault = common::initialize_test_vault_on_sub_account(&root)
         .await?
         .contract;
 

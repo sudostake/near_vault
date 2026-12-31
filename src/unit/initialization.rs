@@ -1,4 +1,4 @@
-use super::test_utils::{
+use crate::unit::test_utils::{
     alice, get_context, new_test_vault, test_code_hash, test_global_contract_id,
 };
 use near_sdk::{testing_env, GlobalContractId, NearToken};

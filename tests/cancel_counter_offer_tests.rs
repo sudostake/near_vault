@@ -3,22 +3,19 @@
 use std::collections::HashMap;
 
 use anyhow::Ok;
-use near_sdk::{json_types::U128, NearToken};
-use near_vault::types::APPLY_COUNTER_OFFER_ACTION;
-use serde_json::json;
-use test_utils::{
+use common::{
     create_test_validator, get_usdc_balance, initialize_test_token, initialize_test_vault,
     register_account_with_token, CounterOffer, RefundEntry, VaultViewState, VAULT_CALL_GAS,
 };
+use near_sdk::{json_types::U128, NearToken};
+use near_vault::types::APPLY_COUNTER_OFFER_ACTION;
+use serde_json::json;
 
-#[path = "test_lock.rs"]
-mod test_lock;
-#[path = "test_utils.rs"]
-mod test_utils;
+mod common;
 
 #[tokio::test]
 async fn test_cancel_counter_offer_refunds_proposer_only() -> anyhow::Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
 
     // Setup sandbox and root
     let worker = near_workspaces::sandbox().await?;
@@ -183,7 +180,7 @@ async fn test_cancel_counter_offer_refunds_proposer_only() -> anyhow::Result<()>
 
 #[tokio::test]
 async fn test_cancel_counter_offer_records_pending_refund_on_failure() -> anyhow::Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
 
     let worker = near_workspaces::sandbox().await?;
     let root = worker.root_account()?;

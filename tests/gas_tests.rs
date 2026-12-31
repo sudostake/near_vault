@@ -1,17 +1,18 @@
 #![cfg(feature = "integration-test")]
 
-#[path = "test_utils.rs"]
-mod test_utils;
+mod common;
+
+use near_vault::types::{MAX_ACTIVE_VALIDATORS, MAX_COUNTER_OFFERS};
 
 use anyhow::Result;
+use common::{
+    create_named_test_validator, initialize_test_token, initialize_test_vault_on_sub_account,
+    make_apply_counter_offer_msg, register_account_with_token, setup_sandbox_and_accounts,
+    VaultViewState, VAULT_CALL_GAS,
+};
 use near_sdk::{json_types::U128, Gas, NearToken};
 use near_vault::types::{prepaid_gas_for_delegate, prepaid_gas_for_process_claims_withdraw};
 use serde_json::json;
-use test_utils::{
-    create_named_test_validator, initialize_test_token, initialize_test_vault_on_sub_account,
-    make_apply_counter_offer_msg, register_account_with_token, setup_sandbox_and_accounts,
-    VaultViewState, MAX_ACTIVE_VALIDATORS, MAX_COUNTER_OFFERS, VAULT_CALL_GAS,
-};
 
 #[tokio::test]
 async fn under_gassed_delegate_fails_before_lock() -> Result<()> {
@@ -204,10 +205,8 @@ async fn worst_case_paths_succeed_at_max_with_300_tgas() -> Result<()> {
 
     worker.fast_forward(5 * 500).await?;
 
-    let reserved = prepaid_gas_for_process_claims_withdraw(
-        MAX_ACTIVE_VALIDATORS as u64,
-        MAX_ACTIVE_VALIDATORS as u64,
-    );
+    let reserved =
+        prepaid_gas_for_process_claims_withdraw(MAX_ACTIVE_VALIDATORS, MAX_ACTIVE_VALIDATORS);
     assert!(reserved.as_tgas() <= 300);
 
     let second = lender

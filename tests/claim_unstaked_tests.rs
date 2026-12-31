@@ -1,22 +1,19 @@
 #![cfg(feature = "integration-test")]
 
-#[path = "test_lock.rs"]
-mod test_lock;
-#[path = "test_utils.rs"]
-mod test_utils;
+mod common;
 
-use near_sdk::{json_types::U128, NearToken};
-use serde_json::json;
-use test_utils::{
+use common::{
     create_test_validator, initialize_test_vault, setup_contracts, setup_sandbox_and_accounts,
     UnstakeEntry, VaultViewState, VAULT_CALL_GAS,
 };
+use near_sdk::{json_types::U128, NearToken};
+use serde_json::json;
 
 // TODO: Cover claim_unstaked lock contention once a delayed-withdraw staking pool mock exists.
 
 #[tokio::test]
 async fn test_claim_unstaked_happy_path() -> anyhow::Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     // Set up the sandbox environment and root account
     let worker = near_workspaces::sandbox().await?;
     let root = worker.root_account()?;
@@ -97,7 +94,7 @@ async fn test_claim_unstaked_happy_path() -> anyhow::Result<()> {
 
 #[tokio::test]
 async fn test_claim_unstaked_fails_without_yocto() -> anyhow::Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     // Set up sandbox and root account
     let worker = near_workspaces::sandbox().await?;
     let root = worker.root_account()?;
@@ -158,7 +155,7 @@ async fn test_claim_unstaked_fails_without_yocto() -> anyhow::Result<()> {
 
 #[tokio::test]
 async fn test_claim_unstaked_fails_if_not_owner() -> anyhow::Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     // Set up sandbox and accounts
     let worker = near_workspaces::sandbox().await?;
     let root = worker.root_account()?;
@@ -221,7 +218,7 @@ async fn test_claim_unstaked_fails_if_not_owner() -> anyhow::Result<()> {
 
 #[tokio::test]
 async fn test_claim_unstaked_fails_if_no_entry() -> anyhow::Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     // Set up sandbox and root account
     let worker = near_workspaces::sandbox().await?;
     let root = worker.root_account()?;
@@ -253,7 +250,7 @@ async fn test_claim_unstaked_fails_if_no_entry() -> anyhow::Result<()> {
 
 #[tokio::test]
 async fn test_claim_unstaked_fails_if_epoch_not_ready() -> anyhow::Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     let worker = near_workspaces::sandbox().await?;
     let root = worker.root_account()?;
     let validator = create_test_validator(&worker, &root).await?;
@@ -305,7 +302,7 @@ async fn test_claim_unstaked_fails_if_epoch_not_ready() -> anyhow::Result<()> {
 
 #[tokio::test]
 async fn test_claim_unstaked_fails_if_liquidation_active() -> anyhow::Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     // Setup sandbox and accounts
     let (worker, root, lender) = setup_sandbox_and_accounts().await?;
 
@@ -355,7 +352,7 @@ async fn test_claim_unstaked_fails_if_liquidation_active() -> anyhow::Result<()>
         .expect("Expected liquidity_request to be present");
 
     // Lender accepts the request
-    let msg = test_utils::make_apply_counter_offer_msg(&request);
+    let msg = common::make_apply_counter_offer_msg(&request);
     lender
         .call(token.id(), "ft_transfer_call")
         .args_json(json!({

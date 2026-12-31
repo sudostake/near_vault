@@ -3,21 +3,18 @@
 use std::collections::HashMap;
 
 use anyhow::{anyhow, Context, Result};
-use near_sdk::{json_types::U128, AccountId, NearToken};
-use near_workspaces::network::Sandbox;
-use near_workspaces::{Account, Contract, Worker};
-use serde_json::json;
-use test_utils::{
+use common::{
     create_test_validator, get_usdc_balance, initialize_test_token,
     initialize_test_vault_on_sub_account, make_apply_counter_offer_msg,
     register_account_with_token, CounterOffer, LiquidityRequest, RefundEntry, VaultViewState,
     VAULT_CALL_GAS,
 };
+use near_sdk::{json_types::U128, AccountId, NearToken};
+use near_workspaces::network::Sandbox;
+use near_workspaces::{Account, Contract, Worker};
+use serde_json::json;
 
-#[path = "test_lock.rs"]
-mod test_lock;
-#[path = "test_utils.rs"]
-mod test_utils;
+mod common;
 
 const REQUEST_AMOUNT: u128 = 1_000_000;
 const REQUEST_INTEREST: u128 = 100_000;
@@ -146,7 +143,7 @@ impl TestEnv {
 
 #[tokio::test]
 async fn accept_counter_offer_happy_path_updates_state() -> Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     let env = TestEnv::new().await?;
     let request = env.open_standard_request().await?;
 
@@ -242,7 +239,7 @@ async fn accept_counter_offer_happy_path_updates_state() -> Result<()> {
 
 #[tokio::test]
 async fn accept_counter_offer_records_failed_refund_entry_when_lender_unregistered() -> Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     let env = TestEnv::new().await?;
     let request = env.open_standard_request().await?;
 
@@ -321,7 +318,7 @@ async fn accept_counter_offer_records_failed_refund_entry_when_lender_unregister
 
 #[tokio::test]
 async fn accept_counter_offer_single_competing_offer_clears_refund_queue() -> Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     let env = TestEnv::new().await?;
     let request = env.open_standard_request().await?;
 
@@ -376,7 +373,7 @@ async fn accept_counter_offer_single_competing_offer_clears_refund_queue() -> Re
 
 #[tokio::test]
 async fn accept_counter_offer_retry_clears_failed_refund_after_re_registration() -> Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     let env = TestEnv::new().await?;
     let request = env.open_standard_request().await?;
 
@@ -465,7 +462,7 @@ async fn accept_counter_offer_retry_clears_failed_refund_after_re_registration()
 
 #[tokio::test]
 async fn accept_counter_offer_requires_one_yocto() -> Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     let env = TestEnv::new().await?;
     let request = env.open_standard_request().await?;
 
@@ -496,7 +493,7 @@ async fn accept_counter_offer_requires_one_yocto() -> Result<()> {
 
 #[tokio::test]
 async fn accept_counter_offer_rejects_non_owner() -> Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     let env = TestEnv::new().await?;
     let request = env.open_standard_request().await?;
 
@@ -527,7 +524,7 @@ async fn accept_counter_offer_rejects_non_owner() -> Result<()> {
 
 #[tokio::test]
 async fn accept_counter_offer_rejects_missing_proposer() -> Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     let env = TestEnv::new().await?;
     let request = env.open_standard_request().await?;
 
@@ -569,7 +566,7 @@ async fn accept_counter_offer_rejects_missing_proposer() -> Result<()> {
 
 #[tokio::test]
 async fn accept_counter_offer_rejects_amount_mismatch() -> Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     let env = TestEnv::new().await?;
     let request = env.open_standard_request().await?;
 
@@ -622,7 +619,7 @@ async fn accept_counter_offer_rejects_amount_mismatch() -> Result<()> {
 
 #[tokio::test]
 async fn accept_counter_offer_rejects_when_already_matched() -> Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     let env = TestEnv::new().await?;
     let request = env.open_standard_request().await?;
 

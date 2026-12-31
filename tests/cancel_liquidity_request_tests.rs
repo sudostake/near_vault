@@ -1,19 +1,16 @@
 #![cfg(feature = "integration-test")]
 
-use near_sdk::{json_types::U128, NearToken};
-use near_workspaces::{network::Sandbox, Account, Contract, Worker};
-use serde_json::json;
-use test_utils::{
+use common::{
     create_test_validator, get_usdc_balance, initialize_test_token,
     initialize_test_vault_on_sub_account, make_apply_counter_offer_msg,
     register_account_with_token, InstantiateTestVaultResult, RefundEntry, VaultViewState,
     VAULT_CALL_GAS,
 };
+use near_sdk::{json_types::U128, NearToken};
+use near_workspaces::{network::Sandbox, Account, Contract, Worker};
+use serde_json::json;
 
-#[path = "test_lock.rs"]
-mod test_lock;
-#[path = "test_utils.rs"]
-mod test_utils;
+mod common;
 
 struct CancelLiquidityTestEnv {
     worker: Worker<Sandbox>,
@@ -74,7 +71,7 @@ async fn setup_cancel_liquidity_env() -> anyhow::Result<CancelLiquidityTestEnv> 
 
 #[tokio::test]
 async fn cancel_liquidity_request_clears_state() -> anyhow::Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     let CancelLiquidityTestEnv {
         worker: _worker,
         root,
@@ -100,7 +97,7 @@ async fn cancel_liquidity_request_clears_state() -> anyhow::Result<()> {
 
 #[tokio::test]
 async fn cancel_liquidity_request_requires_exact_yocto() -> anyhow::Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     let CancelLiquidityTestEnv {
         worker: _worker,
         root,
@@ -125,7 +122,7 @@ async fn cancel_liquidity_request_requires_exact_yocto() -> anyhow::Result<()> {
 
 #[tokio::test]
 async fn cancel_liquidity_request_rejects_non_owner() -> anyhow::Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     let CancelLiquidityTestEnv { worker, vault, .. } = setup_cancel_liquidity_env().await?;
 
     let alice = worker.dev_create_account().await?;
@@ -148,7 +145,7 @@ async fn cancel_liquidity_request_rejects_non_owner() -> anyhow::Result<()> {
 
 #[tokio::test]
 async fn cancel_liquidity_request_refunds_all_counter_offers() -> anyhow::Result<()> {
-    let _guard = test_lock::acquire_test_mutex().await;
+    let _guard = common::acquire_test_mutex().await;
     let CancelLiquidityTestEnv {
         worker: _worker,
         root,

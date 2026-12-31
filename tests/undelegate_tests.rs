@@ -1,15 +1,14 @@
 #![cfg(feature = "integration-test")]
 
-#[path = "test_utils.rs"]
-mod test_utils;
+mod common;
 
-use near_sdk::{json_types::U128, Gas, NearToken};
-use near_vault::types::APPLY_COUNTER_OFFER_ACTION;
-use serde_json::json;
-use test_utils::{
+use common::{
     create_test_validator, initialize_test_token, initialize_test_vault,
     register_account_with_token, UnstakeEntry, VaultViewState, VAULT_CALL_GAS,
 };
+use near_sdk::{json_types::U128, NearToken};
+use near_vault::types::APPLY_COUNTER_OFFER_ACTION;
+use serde_json::json;
 
 // TODO: Add integration coverage for undelegate lock contention once a mock validator that
 // delays callbacks is available.
@@ -34,7 +33,7 @@ async fn test_undelegate_succeed() -> anyhow::Result<()> {
             "amount": NearToken::from_near(3)
         }))
         .deposit(NearToken::from_yoctonear(1))
-        .gas(Gas::from_tgas(300))
+        .gas(VAULT_CALL_GAS)
         .transact()
         .await?
         .into_result()?;
@@ -50,7 +49,7 @@ async fn test_undelegate_succeed() -> anyhow::Result<()> {
             "amount": NearToken::from_near(1)
         }))
         .deposit(NearToken::from_yoctonear(1))
-        .gas(Gas::from_tgas(300))
+        .gas(VAULT_CALL_GAS)
         .transact()
         .await?
         .into_result()?;
@@ -114,7 +113,7 @@ async fn test_undelegate_fails_without_yocto() -> anyhow::Result<()> {
             "amount": NearToken::from_near(3)
         }))
         .deposit(NearToken::from_yoctonear(1))
-        .gas(Gas::from_tgas(300))
+        .gas(VAULT_CALL_GAS)
         .transact()
         .await?
         .into_result()?;
@@ -129,7 +128,7 @@ async fn test_undelegate_fails_without_yocto() -> anyhow::Result<()> {
             "validator": validator.id(),
             "amount": NearToken::from_near(1)
         }))
-        .gas(Gas::from_tgas(300))
+        .gas(VAULT_CALL_GAS)
         .transact()
         .await?;
 
@@ -165,7 +164,7 @@ async fn test_undelegate_fails_if_not_owner() -> anyhow::Result<()> {
             "amount": NearToken::from_near(3)
         }))
         .deposit(NearToken::from_yoctonear(1))
-        .gas(Gas::from_tgas(300))
+        .gas(VAULT_CALL_GAS)
         .transact()
         .await?
         .into_result()?;
@@ -181,7 +180,7 @@ async fn test_undelegate_fails_if_not_owner() -> anyhow::Result<()> {
             "amount": NearToken::from_near(1)
         }))
         .deposit(NearToken::from_yoctonear(1))
-        .gas(Gas::from_tgas(300))
+        .gas(VAULT_CALL_GAS)
         .transact()
         .await?;
 
@@ -215,7 +214,7 @@ async fn test_undelegate_fails_if_validator_not_active() -> anyhow::Result<()> {
             "amount": NearToken::from_near(1)
         }))
         .deposit(NearToken::from_yoctonear(1))
-        .gas(Gas::from_tgas(300))
+        .gas(VAULT_CALL_GAS)
         .transact()
         .await?;
 
@@ -243,7 +242,7 @@ async fn test_undelegate_fails_if_amount_zero() -> anyhow::Result<()> {
             "amount": NearToken::from_near(1)
         }))
         .deposit(NearToken::from_yoctonear(1))
-        .gas(Gas::from_tgas(300))
+        .gas(VAULT_CALL_GAS)
         .transact()
         .await?
         .into_result()?;
@@ -258,7 +257,7 @@ async fn test_undelegate_fails_if_amount_zero() -> anyhow::Result<()> {
             "amount": NearToken::from_yoctonear(0)
         }))
         .deposit(NearToken::from_yoctonear(1))
-        .gas(Gas::from_tgas(300))
+        .gas(VAULT_CALL_GAS)
         .transact()
         .await?;
 
