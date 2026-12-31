@@ -205,8 +205,8 @@ async fn worst_case_paths_succeed_at_max_with_300_tgas() -> Result<()> {
     worker.fast_forward(5 * 500).await?;
 
     let reserved = prepaid_gas_for_process_claims_withdraw(
-        MAX_ACTIVE_VALIDATORS as u64,
-        MAX_ACTIVE_VALIDATORS as u64,
+        MAX_ACTIVE_VALIDATORS,
+        MAX_ACTIVE_VALIDATORS,
     );
     assert!(reserved.as_tgas() <= 300);
 

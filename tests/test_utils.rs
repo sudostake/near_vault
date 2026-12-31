@@ -19,10 +19,10 @@ const STAKING_POOL_WASM_PATH: &str = "third_party/wasm/staking_pool.wasm";
 const FT_WASM_PATH: &str = "third_party/wasm/fungible_token.wasm";
 const FT_TOTAL_SUPPLY: &str = "1000000000000"; // 1,000,000 USDC (1_000_000 × 10^6)
 const FT_DECIMALS: u8 = 6;
+/// Sandbox calls attach the NEAR maximum prepaid gas so measured reservations
+/// are exercised at the protocol ceiling rather than at a vault-specific value.
 pub const VAULT_CALL_GAS: Gas = Gas::from_tgas(300);
-pub const YOCTO_NEAR: u128 = 10u128.pow(24);
-pub const MAX_COUNTER_OFFERS: u64 = 7;
-pub const MAX_ACTIVE_VALIDATORS: usize = 2;
+pub use near_vault::types::{MAX_ACTIVE_VALIDATORS, MAX_COUNTER_OFFERS, YOCTO_PER_NEAR};
 
 pub struct InstantiateTestVaultResult {
     pub execution_result: ExecutionFinalResult,
@@ -112,7 +112,7 @@ pub async fn create_test_validator(
                 "denominator": 100
             }
         }))
-        .gas(Gas::from_tgas(300))
+        .gas(VAULT_CALL_GAS)
         .transact()
         .await?
         .into_result()?;
@@ -161,7 +161,7 @@ pub async fn create_named_test_validator(
                 "denominator": 100
             }
         }))
-        .gas(Gas::from_tgas(300))
+        .gas(VAULT_CALL_GAS)
         .transact()
         .await?
         .into_result()?;

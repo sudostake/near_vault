@@ -1,5 +1,7 @@
 use super::test_utils::{alice, get_context, insert_refund_entry, new_test_vault, owner};
-use crate::types::{AcceptedOffer, Liquidation, LiquidityRequest, RefundEntry, STORAGE_BUFFER};
+use crate::types::{
+    AcceptedOffer, Liquidation, LiquidityRequest, RefundEntry, STORAGE_BUFFER, YOCTO_PER_NEAR,
+};
 use near_sdk::test_utils::VMContextBuilder;
 use near_sdk::{env, AccountId, NearToken};
 use near_sdk::{json_types::U128, testing_env};
@@ -203,7 +205,7 @@ fn test_get_available_balance_subtracts_storage_and_buffer() {
     // Calculate expected balance
     let storage_cost = env::storage_byte_cost().as_yoctonear() * 10_000;
     let expected =
-        5_000_000_000_000_000_000_000_000u128.saturating_sub(storage_cost + STORAGE_BUFFER);
+        (5 * YOCTO_PER_NEAR).saturating_sub(storage_cost + STORAGE_BUFFER);
 
     // Assert balance as expected
     assert_eq!(

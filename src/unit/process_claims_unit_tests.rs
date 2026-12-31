@@ -2,7 +2,7 @@
 
 use super::test_utils::{
     alice, contains_function_call, create_valid_liquidity_request, new_test_vault, owner,
-    YOCTO_NEAR,
+    YOCTO_PER_NEAR,
 };
 use crate::contract::Vault;
 use crate::types::{
@@ -184,7 +184,7 @@ fn process_claims_waits_when_maturing_covers_debt() {
     insert_unstake_entry(
         &mut vault,
         VALIDATOR_A,
-        5 * YOCTO_NEAR,
+        5 * YOCTO_PER_NEAR,
         env::epoch_height(), // still maturing
     );
 
@@ -201,7 +201,7 @@ fn process_claims_prioritises_matured_unstake() {
     insert_unstake_entry(
         &mut vault,
         VALIDATOR_A,
-        3 * YOCTO_NEAR,
+        3 * YOCTO_PER_NEAR,
         epoch - NUM_EPOCHS_TO_UNLOCK,
     );
 
@@ -253,7 +253,7 @@ fn process_claims_pays_lender_when_liquid_balance_sufficient() {
         "direct payout must attach its completion callback"
     );
     let transfer = find_transfer_to(&receipts, &lender).expect("transfer to lender expected");
-    assert_eq!(transfer.as_yoctonear(), 2 * YOCTO_NEAR);
+    assert_eq!(transfer.as_yoctonear(), 2 * YOCTO_PER_NEAR);
 }
 
 #[test]
@@ -264,7 +264,7 @@ fn on_lender_payout_complete_finalises_liquidation() {
         liquidated: NearToken::from_yoctonear(0),
     });
 
-    let _ = vault.on_lender_payout_complete(alice(), 5 * YOCTO_NEAR, true, Ok(()));
+    let _ = vault.on_lender_payout_complete(alice(), 5 * YOCTO_PER_NEAR, true, Ok(()));
 
     assert!(vault.liquidity_request.is_none());
     assert!(vault.accepted_offer.is_none());
@@ -280,7 +280,7 @@ fn on_lender_payout_complete_records_partial_amount() {
         liquidated: NearToken::from_yoctonear(0),
     });
 
-    let _ = vault.on_lender_payout_complete(alice(), 2 * YOCTO_NEAR, false, Ok(()));
+    let _ = vault.on_lender_payout_complete(alice(), 2 * YOCTO_PER_NEAR, false, Ok(()));
 
     let liquidated = vault
         .liquidation
@@ -288,7 +288,7 @@ fn on_lender_payout_complete_records_partial_amount() {
         .expect("liquidation state should remain for partial payout")
         .liquidated
         .as_yoctonear();
-    assert_eq!(liquidated, 2 * YOCTO_NEAR);
+    assert_eq!(liquidated, 2 * YOCTO_PER_NEAR);
     assert!(vault.liquidity_request.is_some());
     assert!(vault.accepted_offer.is_some());
     assert_eq!(vault.processing_state, ProcessingState::Idle);
@@ -317,7 +317,7 @@ fn on_batch_claim_unstaked_removes_successful_entries() {
     insert_unstake_entry(
         &mut vault,
         VALIDATOR_A,
-        3 * YOCTO_NEAR,
+        3 * YOCTO_PER_NEAR,
         epoch - NUM_EPOCHS_TO_UNLOCK,
     );
     vault.liquidation = Some(Liquidation {
@@ -344,7 +344,7 @@ fn on_batch_claim_unstaked_preserves_failed_entries() {
     insert_unstake_entry(
         &mut vault,
         VALIDATOR_A,
-        3 * YOCTO_NEAR,
+        3 * YOCTO_PER_NEAR,
         epoch - NUM_EPOCHS_TO_UNLOCK,
     );
     vault.liquidation = Some(Liquidation {
@@ -371,7 +371,7 @@ fn on_total_staked_process_claims_waits_when_deficit_is_zero() {
     insert_unstake_entry(
         &mut vault,
         VALIDATOR_A,
-        5 * YOCTO_NEAR,
+        5 * YOCTO_PER_NEAR,
         epoch, // still maturing
     );
     vault.liquidation = Some(Liquidation {
@@ -428,7 +428,7 @@ fn on_total_staked_process_claims_schedules_unstake_for_deficit() {
     let builder = context_builder(0, None, expiry_timestamp(), epoch);
     set_env_with_promise_result(
         builder,
-        promise_success_result(&serde_json::to_vec(&U128(3 * YOCTO_NEAR)).unwrap()),
+        promise_success_result(&serde_json::to_vec(&U128(3 * YOCTO_PER_NEAR)).unwrap()),
     );
 
     let _ = vault.on_total_staked_process_claims(vec![VALIDATOR_A.parse().unwrap()]);
@@ -500,7 +500,7 @@ fn on_batch_unstake_updates_entries_on_success() {
     set_env_with_promise_result(builder, promise_success_result(&[]));
 
     let validator: AccountId = VALIDATOR_A.parse().unwrap();
-    let entries = vec![(validator.clone(), 2 * YOCTO_NEAR, true)];
+    let entries = vec![(validator.clone(), 2 * YOCTO_PER_NEAR, true)];
     let _ = vault.on_batch_unstake(entries.clone());
 
     assert!(
@@ -527,14 +527,14 @@ fn on_batch_unstake_keeps_validator_for_partial_unstake() {
     set_env_with_promise_result(builder, promise_success_result(&[]));
 
     let validator: AccountId = VALIDATOR_A.parse().unwrap();
-    let entries = vec![(validator.clone(), 2 * YOCTO_NEAR, false)];
+    let entries = vec![(validator.clone(), 2 * YOCTO_PER_NEAR, false)];
     let _ = vault.on_batch_unstake(entries.clone());
 
     let recorded = vault
         .unstake_entries
         .get(&validator)
         .expect("unstake entry should be created");
-    assert_eq!(recorded.amount, 2 * YOCTO_NEAR);
+    assert_eq!(recorded.amount, 2 * YOCTO_PER_NEAR);
     assert_eq!(recorded.epoch_height, epoch);
     assert!(
         vault.active_validators.contains(&validator),
@@ -561,7 +561,7 @@ fn on_batch_unstake_handles_failed_promises() {
     set_env_with_promise_result(builder, PromiseResult::Failed);
 
     let validator: AccountId = VALIDATOR_A.parse().unwrap();
-    let entries = vec![(validator.clone(), 2 * YOCTO_NEAR, true)];
+    let entries = vec![(validator.clone(), 2 * YOCTO_PER_NEAR, true)];
     let _ = vault.on_batch_unstake(entries);
 
     assert!(
@@ -589,7 +589,7 @@ fn on_batch_unstake_attempts_payout_when_liquid_balance_exists() {
     set_env_with_promise_result(builder, promise_success_result(&[]));
 
     let validator: AccountId = VALIDATOR_A.parse().unwrap();
-    let entries = vec![(validator.clone(), YOCTO_NEAR, true)];
+    let entries = vec![(validator.clone(), YOCTO_PER_NEAR, true)];
     let _ = vault.on_batch_unstake(entries);
 
     assert!(
@@ -614,7 +614,7 @@ fn lender_payout_failure_retains_state() {
 
     let _ = vault.on_lender_payout_complete(
         alice(),
-        YOCTO_NEAR,
+        YOCTO_PER_NEAR,
         false,
         Err(near_sdk::PromiseError::Failed),
     );
@@ -640,8 +640,8 @@ fn on_batch_unstake_payout_plus_maturing_covers_debt_despite_storage_growth() {
     set_env_with_promise_results(
         builder,
         vec![
-            promise_success_result(format!(r#""{}""#, 2 * YOCTO_NEAR).as_bytes()),
-            promise_success_result(format!(r#""{}""#, 4 * YOCTO_NEAR).as_bytes()),
+            promise_success_result(format!(r#""{}""#, 2 * YOCTO_PER_NEAR).as_bytes()),
+            promise_success_result(format!(r#""{}""#, 4 * YOCTO_PER_NEAR).as_bytes()),
         ],
     );
 
@@ -658,7 +658,7 @@ fn on_batch_unstake_payout_plus_maturing_covers_debt_despite_storage_growth() {
     let v_b: AccountId = VALIDATOR_B.parse().unwrap();
     let _ = vault.on_total_staked_process_claims(vec![v_a.clone(), v_b.clone()]);
 
-    let unstake_a = 2 * YOCTO_NEAR;
+    let unstake_a = 2 * YOCTO_PER_NEAR;
     let unstake_b = expected_deficit - unstake_a;
     let mut builder = context_builder(0, None, expiry_timestamp(), epoch);
     builder.storage_usage(800).account_balance(initial_balance);
@@ -724,7 +724,7 @@ fn on_total_staked_prefers_validator_without_pending_unstake() {
     let mut vault = initialise_liquidation_context(0, None, epoch);
     enable_active_validator(&mut vault, VALIDATOR_A);
     enable_active_validator(&mut vault, VALIDATOR_B);
-    insert_unstake_entry(&mut vault, VALIDATOR_A, YOCTO_NEAR, epoch);
+    insert_unstake_entry(&mut vault, VALIDATOR_A, YOCTO_PER_NEAR, epoch);
     vault.liquidation = Some(Liquidation {
         liquidated: NearToken::from_yoctonear(0),
     });
@@ -734,8 +734,8 @@ fn on_total_staked_prefers_validator_without_pending_unstake() {
     set_env_with_promise_results(
         builder,
         vec![
-            promise_success_result(format!(r#""{}""#, 5 * YOCTO_NEAR).as_bytes()),
-            promise_success_result(format!(r#""{}""#, 5 * YOCTO_NEAR).as_bytes()),
+            promise_success_result(format!(r#""{}""#, 5 * YOCTO_PER_NEAR).as_bytes()),
+            promise_success_result(format!(r#""{}""#, 5 * YOCTO_PER_NEAR).as_bytes()),
         ],
     );
 

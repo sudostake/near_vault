@@ -10,7 +10,7 @@ use near_sdk::{
     AccountId, CryptoHash, GlobalContractId, NearToken,
 };
 
-pub const YOCTO_NEAR: u128 = 10u128.pow(24);
+pub use crate::types::YOCTO_PER_NEAR;
 
 pub fn alice() -> AccountId {
     "alice.near".parse().unwrap()

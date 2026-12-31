@@ -3,7 +3,7 @@ use crate::types::{
     prepaid_gas_for_claim_unstaked, prepaid_gas_for_delegate,
     prepaid_gas_for_process_claims_withdraw, prepaid_gas_for_repay_loan,
     prepaid_gas_for_request_liquidity, prepaid_gas_for_undelegate, ProcessingState,
-    GAS_FOR_CALLBACK, GAS_FOR_DEPOSIT_AND_STAKE, GAS_FOR_UNSTAKE,
+    GAS_FOR_CALLBACK, GAS_FOR_DEPOSIT_AND_STAKE, GAS_FOR_UNSTAKE, MAX_ACTIVE_VALIDATORS,
 };
 use near_sdk::mock::{MockAction, Receipt};
 use near_sdk::test_utils::{get_created_receipts, VMContextBuilder};
@@ -104,7 +104,11 @@ fn recommended_prepaid_values_are_below_300_tgas() {
     assert!(prepaid_gas_for_delegate().as_tgas() < 300);
     assert!(prepaid_gas_for_undelegate().as_tgas() < 300);
     assert!(prepaid_gas_for_claim_unstaked().as_tgas() < 300);
-    assert!(prepaid_gas_for_request_liquidity(2).as_tgas() < 300);
+    assert!(prepaid_gas_for_request_liquidity(MAX_ACTIVE_VALIDATORS).as_tgas() < 300);
     assert!(prepaid_gas_for_repay_loan().as_tgas() < 300);
-    assert!(prepaid_gas_for_process_claims_withdraw(2, 2).as_tgas() <= 230);
+    assert!(
+        prepaid_gas_for_process_claims_withdraw(MAX_ACTIVE_VALIDATORS, MAX_ACTIVE_VALIDATORS)
+            .as_tgas()
+            <= 230
+    );
 }
